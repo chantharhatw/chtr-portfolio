@@ -1,0 +1,2175 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="narrative">
+  <meta name="design-style" content="aurora">
+  <title>จันทรรัตน์ ว่องพาณิชธนัช — System Architecture &amp; Decision Design Portfolio</title>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+
+      /* 1 & 2. Aurora base adapted to Independent Systems Thinker palette */
+      --background: #0F172A;
+      --surface-container-low: #131D35;
+      --surface-container: #17223B;
+      --surface-container-high: #1E2C4A;
+
+      --on-surface: #F8FAFC;
+      --on-surface-variant: #94A3B8;
+
+      --outline: #334155;
+      --outline-variant: #1E293B;
+
+      --primary: #38BDF8;
+      --on-primary: #0F172A;
+      --primary-container: #0C4A6E;
+      --on-primary-container: #E0F2FE;
+
+      --secondary: #64748B;
+      --tertiary: #34D399;
+      --error: #F87171;
+      --on-error: #1F0909;
+
+      /* 3. Shared tokens */
+      --positive: #34D399;
+      --warning: #F59E0B;
+      --focus: #38BDF8;
+
+      --data-1: #38BDF8;
+      --data-2: #34D399;
+      --data-3: #F59E0B;
+      --data-4: #94A3B8;
+      --data-context: #334155;
+
+      --print-bg: #FFFFFF;
+      --print-ink: #0F172A;
+      --print-border: #CBD5E1;
+
+      /* Typography */
+      --font-headline: 'Noto Sans Thai', 'Instrument Sans', sans-serif;
+      --font-body: 'Noto Sans Thai', 'Plus Jakarta Sans', sans-serif;
+      --font-label: 'Geist Mono', 'Noto Sans Thai', monospace;
+
+      /* Narrative scale tuned for Thai legibility */
+      --display-size: clamp(2.15rem, 1.4rem + 2.6vw, 3.35rem);
+      --headline-size: clamp(1.5rem, 1.15rem + 1.3vw, 2.125rem);
+      --subhead-size: clamp(1.125rem, 1rem + 0.5vw, 1.35rem);
+      --body-size: clamp(1rem, 0.96rem + 0.2vw, 1.0625rem);
+      --label-size: 0.78rem;
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 5.5rem;
+
+      /* Shape & Style effects */
+      --rounded: 0.5rem;
+      --rounded-lg: 0.75rem;
+      --rounded-full: 9999px;
+
+      --hairline: 1px solid var(--outline-variant);
+      --hairline-strong: 1px solid var(--outline);
+      --panel-gradient: linear-gradient(180deg, #17223B 0%, #11192E 100%);
+      --amber-tint: color-mix(in srgb, var(--warning) 14%, transparent);
+      --cyan-tint: color-mix(in srgb, var(--primary) 13%, transparent);
+      --sage-tint: color-mix(in srgb, var(--tertiary) 13%, transparent);
+
+      --heading-tracking: -0.015em;
+      --label-tracking: 0.04em;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.65;
+      scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-2xl);
+      padding: var(--space-lg) var(--space-lg) var(--space-3xl);
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Typography helpers */
+    .mono-tag {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      color: var(--primary);
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    .mono-code {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+    }
+    .thai-note {
+      font-family: var(--font-body);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    .section-header {
+      display: grid;
+      gap: var(--space-sm);
+      padding-bottom: var(--space-md);
+      border-bottom: var(--hairline);
+    }
+    .section-title {
+      font-family: var(--font-headline);
+      font-size: var(--headline-size);
+      font-weight: 700;
+      line-height: 1.2;
+      margin: 0;
+      color: var(--on-surface);
+      letter-spacing: 0;
+    }
+    .section-lede {
+      margin: 0;
+      color: var(--on-surface-variant);
+      max-width: 68ch;
+      line-height: 1.6;
+    }
+
+    /* Tonal mineral panel (Aurora treatment) */
+    .panel {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+    .well {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+    }
+
+    /* Top bar */
+    .site-header {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: var(--space-lg) var(--space-lg) var(--space-sm);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      border-bottom: var(--hairline);
+    }
+    .brand-mark {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .brand-code {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      color: var(--on-primary);
+      background: var(--primary);
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      letter-spacing: var(--label-tracking);
+    }
+    .brand-title {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+    .nav-link {
+      font-size: 0.875rem;
+      color: var(--on-surface-variant);
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+    .nav-link:hover {
+      background-color: var(--surface-container);
+      color: var(--on-surface);
+      text-decoration: none;
+    }
+
+    /* Hero section */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.95fr);
+      gap: var(--space-xl);
+      align-items: start;
+      padding-top: var(--space-sm);
+    }
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-sm);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--primary);
+      margin-bottom: var(--space-sm);
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+    }
+    .hero-name {
+      font-family: var(--font-headline);
+      font-size: var(--display-size);
+      font-weight: 700;
+      line-height: 1.15;
+      margin: 0 0 var(--space-xs) 0;
+      color: var(--on-surface);
+    }
+    .hero-en-name {
+      font-family: var(--font-label);
+      font-size: 0.95rem;
+      color: var(--on-surface-variant);
+      margin: 0 0 var(--space-md) 0;
+    }
+    .hero-thesis {
+      font-size: var(--subhead-size);
+      line-height: 1.55;
+      color: var(--on-surface);
+      margin: 0 0 var(--space-lg) 0;
+      max-width: 58ch;
+    }
+    .hero-thesis strong {
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .credentials-list {
+      display: grid;
+      gap: var(--space-sm);
+      margin: 0 0 var(--space-lg) 0;
+      padding: 0;
+      list-style: none;
+    }
+    .credential-item {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: var(--space-sm);
+      align-items: baseline;
+      padding: var(--space-sm) var(--space-md);
+      background: var(--surface-container-low);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+    }
+    .cred-period {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--primary);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .cred-body {
+      font-size: 0.9375rem;
+      color: var(--on-surface-variant);
+    }
+    .cred-body strong {
+      color: var(--on-surface);
+      font-weight: 600;
+    }
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-lg);
+      border-radius: var(--rounded);
+      font-weight: 600;
+      font-size: 0.9375rem;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+      text-decoration: none;
+    }
+    .btn:hover { text-decoration: none; }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+    .btn-primary:hover {
+      background: var(--on-primary-container);
+    }
+    .btn-secondary {
+      background: var(--surface-container);
+      color: var(--on-surface);
+      border-color: var(--outline);
+    }
+    .btn-secondary:hover {
+      background: var(--surface-container-high);
+    }
+
+    /* 3 Hero Anchors */
+    .anchors-stack {
+      display: grid;
+      gap: var(--space-md);
+    }
+    .anchor-tile {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-left: 3px solid var(--primary);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .anchor-tile.is-amber {
+      border-left-color: var(--warning);
+    }
+    .anchor-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+    }
+    .anchor-value {
+      font-family: 'Instrument Sans', var(--font-headline);
+      font-size: clamp(2rem, 1.6rem + 1.4vw, 2.75rem);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.05;
+      color: var(--on-surface);
+    }
+    .anchor-sub {
+      font-size: 0.9rem;
+      color: var(--on-surface-variant);
+      line-height: 1.45;
+    }
+
+    /* Philosophy 4-step section */
+    .philosophy-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-md);
+      margin-top: var(--space-lg);
+    }
+    .phil-card {
+      text-align: left;
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      cursor: pointer;
+      display: grid;
+      gap: var(--space-xs);
+      align-content: start;
+      transition: background-color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
+    }
+    .phil-card:hover {
+      background: var(--surface-container-high);
+    }
+    .phil-card[aria-pressed="true"] {
+      box-shadow: 0 0 0 2px var(--primary);
+      background: var(--surface-container-high);
+    }
+    .phil-step-num {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--primary);
+      letter-spacing: var(--label-tracking);
+    }
+    .phil-title {
+      font-family: var(--font-headline);
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--on-surface);
+      margin: 0;
+    }
+    .phil-desc {
+      font-size: 0.9rem;
+      color: var(--on-surface-variant);
+      margin: 0;
+      line-height: 1.5;
+    }
+    .phil-detail-bar {
+      margin-top: var(--space-md);
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: center;
+    }
+
+    /* Case Study 4-Stage Grid */
+    .stage-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+      gap: var(--space-md);
+      margin-top: var(--space-lg);
+    }
+    .stage-card {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      display: grid;
+      gap: var(--space-sm);
+      align-content: start;
+    }
+    .stage-index {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--primary);
+      letter-spacing: var(--label-tracking);
+    }
+    .stage-heading {
+      font-family: var(--font-headline);
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin: 0;
+      color: var(--on-surface);
+    }
+    .stage-text {
+      margin: 0;
+      font-size: 0.9375rem;
+      color: var(--on-surface-variant);
+      line-height: 1.55;
+    }
+
+    /* Logical Flow Strip */
+    .flow-strip-wrap {
+      margin-top: var(--space-lg);
+      padding: var(--space-lg);
+      background: var(--surface-container-low);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      display: grid;
+      gap: var(--space-md);
+    }
+    .flow-strip-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .flow-strip {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+    .flow-node {
+      background: var(--background);
+      border: var(--hairline);
+      border-top: 2px solid var(--primary);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      display: grid;
+      gap: var(--space-xs);
+      align-content: start;
+    }
+    .flow-node.is-final {
+      border-top-color: var(--tertiary);
+    }
+    .flow-step-tag {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      color: var(--on-surface-variant);
+      letter-spacing: var(--label-tracking);
+    }
+    .flow-node-title {
+      font-weight: 600;
+      font-size: 0.875rem;
+      color: var(--on-surface);
+      line-height: 1.35;
+    }
+    .flow-node-sub {
+      font-size: 0.78rem;
+      color: var(--on-surface-variant);
+      line-height: 1.4;
+    }
+
+    /* Interactive 5-Layer Explorer */
+    .explorer-split {
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.35fr);
+      gap: var(--space-lg);
+      margin-top: var(--space-lg);
+      align-items: start;
+    }
+    .layer-stack {
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .layer-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--surface-container);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-md);
+      min-height: 60px;
+      transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .layer-btn:hover {
+      background: var(--surface-container-high);
+    }
+    .layer-btn[aria-selected="true"] {
+      background: var(--surface-container-high);
+      box-shadow: inset 3px 0 0 var(--primary), 0 0 0 1px var(--primary);
+    }
+    .layer-btn-main {
+      display: grid;
+      gap: 2px;
+    }
+    .layer-btn-code {
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      color: var(--primary);
+    }
+    .layer-btn-name {
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--on-surface);
+    }
+    .layer-btn-role {
+      font-size: 0.82rem;
+      color: var(--on-surface-variant);
+    }
+    .layer-badge {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      padding: 3px var(--space-sm);
+      border-radius: var(--rounded);
+      background: var(--background);
+      border: var(--hairline);
+      color: var(--on-surface-variant);
+      white-space: nowrap;
+    }
+    .layer-detail-panel {
+      display: grid;
+      gap: var(--space-md);
+    }
+    .detail-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      padding: 3px var(--space-sm);
+      border-radius: var(--rounded);
+      background: var(--cyan-tint);
+      color: var(--primary);
+      border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
+    }
+    .chip.is-amber {
+      background: var(--amber-tint);
+      color: var(--warning);
+      border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+    }
+    .chip.is-sage {
+      background: var(--sage-tint);
+      color: var(--tertiary);
+      border-color: color-mix(in srgb, var(--tertiary) 35%, transparent);
+    }
+    .io-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+    .artifact-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+    .artifact-tag {
+      font-family: var(--font-label);
+      font-size: 0.78rem;
+      padding: 4px var(--space-sm);
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      color: var(--on-surface);
+    }
+
+    /* Decision Node Explorer (Star Centerpiece) */
+    .decision-shell {
+      display: grid;
+      gap: var(--space-lg);
+      margin-top: var(--space-lg);
+    }
+    .decision-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-md);
+      padding: var(--space-md) var(--space-lg);
+      background: var(--surface-container-low);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+    }
+    .node-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+    .node-tab {
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-md);
+      border-radius: var(--rounded);
+      border: var(--hairline);
+      background: var(--background);
+      color: var(--on-surface-variant);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+    .node-tab:hover {
+      background: var(--surface-container);
+      color: var(--on-surface);
+    }
+    .node-tab[aria-selected="true"] {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .condition-switch {
+      display: inline-flex;
+      background: var(--background);
+      border: var(--hairline-strong);
+      border-radius: var(--rounded);
+      padding: 3px;
+      gap: 3px;
+    }
+    .cond-btn {
+      min-height: 38px;
+      padding: 4px var(--space-md);
+      border: none;
+      border-radius: calc(var(--rounded) - 2px);
+      background: transparent;
+      color: var(--on-surface-variant);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .cond-btn.is-yes[aria-pressed="true"] {
+      background: var(--cyan-tint);
+      color: var(--primary);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent);
+    }
+    .cond-btn.is-no[aria-pressed="true"] {
+      background: var(--amber-tint);
+      color: var(--warning);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 45%, transparent);
+    }
+    .decision-workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: stretch;
+    }
+    .svg-schematic-box {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-sm);
+      align-content: space-between;
+    }
+    .svg-schematic-box svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .decision-readout {
+      display: grid;
+      gap: var(--space-md);
+      align-content: start;
+    }
+    .trace-row {
+      display: grid;
+      gap: 4px;
+      padding-bottom: var(--space-sm);
+      border-bottom: var(--hairline);
+    }
+    .trace-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+    .trace-label {
+      font-family: var(--font-label);
+      font-size: 0.74rem;
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+      letter-spacing: var(--label-tracking);
+    }
+    .trace-val {
+      font-size: 0.95rem;
+      color: var(--on-surface);
+      line-height: 1.5;
+    }
+    .trace-outcome-box {
+      padding: var(--space-md);
+      border-radius: var(--rounded);
+      border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent);
+      background: var(--cyan-tint);
+      display: grid;
+      gap: 4px;
+    }
+    .trace-outcome-box.is-escalate {
+      border-color: color-mix(in srgb, var(--warning) 45%, transparent);
+      background: var(--amber-tint);
+    }
+    .stepper-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+      padding-top: var(--space-xs);
+    }
+
+    /* Situational Framework (Streamlined) */
+    .friction-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-md);
+      margin-top: var(--space-lg);
+    }
+    .friction-btn {
+      text-align: left;
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      cursor: pointer;
+      display: grid;
+      gap: var(--space-xs);
+      align-content: start;
+      transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .friction-btn:hover { background: var(--surface-container-high); }
+    .friction-btn[aria-pressed="true"] {
+      background: var(--surface-container-high);
+      box-shadow: 0 0 0 2px var(--primary);
+    }
+    .v-progression {
+      margin-top: var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+    }
+    .v-steps-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+    .v-card {
+      text-align: left;
+      background: var(--surface-container-low);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      cursor: pointer;
+      display: grid;
+      gap: var(--space-xs);
+      align-content: start;
+      transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .v-card:hover { background: var(--surface-container); }
+    .v-card[aria-pressed="true"] {
+      background: var(--surface-container);
+      box-shadow: inset 0 3px 0 var(--primary), 0 0 0 1px var(--primary);
+    }
+    .v-card[data-mode="v1"][aria-pressed="true"] {
+      box-shadow: inset 0 3px 0 var(--warning), 0 0 0 1px var(--warning);
+    }
+    .v-card[data-mode="v3"][aria-pressed="true"] {
+      box-shadow: inset 0 3px 0 var(--tertiary), 0 0 0 1px var(--tertiary);
+    }
+
+    /* Case Study 02: RBR Taxonomy */
+    .rbr-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+      gap: var(--space-lg);
+      margin-top: var(--space-lg);
+      align-items: start;
+    }
+    .rbr-tiers {
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .rbr-tier-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+      cursor: pointer;
+      display: grid;
+      gap: 4px;
+    }
+    .rbr-tier-btn:hover { background: var(--surface-container-high); }
+    .rbr-tier-btn[aria-selected="true"] {
+      background: var(--surface-container-high);
+      box-shadow: inset 3px 0 0 var(--primary), 0 0 0 1px var(--primary);
+    }
+    .rbr-flow-connector {
+      text-align: center;
+      font-family: var(--font-label);
+      font-size: 0.78rem;
+      color: var(--primary);
+      padding: 2px 0;
+    }
+
+    /* IP Boundary */
+    .ip-boundary-box {
+      background: var(--surface-container-low);
+      border: 1px solid color-mix(in srgb, var(--warning) 42%, transparent);
+      border-left: 4px solid var(--warning);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+    }
+    .ip-columns {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-lg);
+    }
+    .ip-col h3 {
+      margin: 0 0 var(--space-xs) 0;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+    .ip-col ul {
+      margin: 0;
+      padding-left: var(--space-lg);
+      color: var(--on-surface-variant);
+      font-size: 0.9375rem;
+      display: grid;
+      gap: 4px;
+    }
+
+    /* Credential Footer */
+    .credential-footer {
+      border-top: var(--hairline);
+      padding-top: var(--space-xl);
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      gap: var(--space-xl);
+      align-items: center;
+    }
+    .footer-meta {
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .footer-name {
+      font-family: var(--font-headline);
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin: 0;
+    }
+    .footer-details {
+      font-family: var(--font-label);
+      font-size: 0.85rem;
+      color: var(--on-surface-variant);
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+    .footer-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      justify-content: flex-end;
+      align-items: center;
+    }
+    .action-feedback {
+      width: 100%;
+      text-align: right;
+      font-family: var(--font-label);
+      font-size: 0.8rem;
+      color: var(--tertiary);
+      min-height: 1.25rem;
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 960px) {
+      .hero-grid,
+      .explorer-split,
+      .decision-workspace,
+      .rbr-grid,
+      .credential-footer,
+      .phil-detail-bar {
+        grid-template-columns: 1fr;
+      }
+      .philosophy-grid,
+      .friction-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .flow-strip {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .footer-actions { justify-content: flex-start; }
+      .action-feedback { text-align: left; }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-md) var(--space-md) var(--space-2xl);
+        gap: var(--space-xl);
+      }
+      .site-header { padding: var(--space-md); }
+      .philosophy-grid,
+      .friction-grid,
+      .v-steps-row,
+      .io-grid,
+      .ip-columns,
+      .flow-strip {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    @media print {
+      body { background: var(--print-bg); color: var(--print-ink); }
+      .nav-links, .hero-actions, .footer-actions, .stepper-footer { display: none; }
+      .panel, .well, .anchor-tile, .stage-card { background: var(--print-bg); border-color: var(--print-border); }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="brand-mark">
+      <span class="brand-code">CW // SYS.ARCH</span>
+      <span class="brand-title">System Architecture + Decision Design</span>
+    </div>
+    <nav class="nav-links" aria-label="การนำทางหลัก">
+      <a class="nav-link" href="#philosophy">หลักการ 4 ขั้น</a>
+      <a class="nav-link" href="#case-01">M365 Governance</a>
+      <a class="nav-link" href="#decision-explorer">Decision Explorer</a>
+      <a class="nav-link" href="#situational">Situational Framework</a>
+      <a class="nav-link" href="#case-02">RBR Architecture</a>
+    </nav>
+  </header>
+
+  <main class="page-grid">
+
+    <!-- 1. HERO SECTION & CREDENTIALS -->
+    <section id="hero" aria-labelledby="hero-heading">
+      <div class="hero-grid">
+        <div>
+          <div class="hero-eyebrow">Independent Systems Thinker &middot; Portfolio Showcase</div>
+          <h1 id="hero-heading" class="hero-name">จันทรรัตน์ ว่องพาณิชธนัช</h1>
+          <p class="hero-en-name">Chantharhat Wongpanichtanat &mdash; Systems Analysis, Finance Governance &amp; Decision Design</p>
+          <p class="hero-thesis">
+            แปลงความซับซ้อนของการเงินโครงการ กระบวนการข้ามสายงาน และพลวัตการประสานงานให้เป็น <strong>สถาปัตยกรรมระบบและจุดตัดสินใจที่ตรวจสอบย้อนกลับได้</strong> (Traceable System Architecture &amp; Decision Design)
+          </p>
+
+          <ul class="credentials-list" aria-label="ประวัติการทำงานและการศึกษา">
+            <li class="credential-item">
+              <span class="cred-period">Mar 2022 – Jul 2026</span>
+              <div class="cred-body">
+                <strong>Finance &amp; Accounting Officer, The Gang Technology Co., Ltd.</strong> &mdash; กำกับดูแลโครงสร้างการเงิน 54 โครงการ ออกแบบคลังข้อมูล M365 Governance และระบบอัตโนมัติ Power Automate
+              </div>
+            </li>
+            <li class="credential-item">
+              <span class="cred-period">Sep 2018 – Jul 2021</span>
+              <div class="cred-body">
+                <strong>Owner, Feelgood Brand Co., Ltd.</strong> &mdash; บริหารธุรกิจ ออกแบบระบบปฏิบัติการ ต้นทุน และห่วงโซ่การดำเนินงานครบวงจร
+              </div>
+            </li>
+            <li class="credential-item">
+              <span class="cred-period">Education</span>
+              <div class="cred-body">
+                <strong>B.B.A. Finance &amp; Banking (First Class Honors)</strong> &mdash; รากฐานการวิเคราะห์ความเสี่ยง โครงสร้างงบประมาณ และตรรกะการควบคุมทางการเงิน
+              </div>
+            </li>
+          </ul>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#decision-explorer">สำรวจ Decision Node Explorer</a>
+            <a class="btn btn-secondary" href="#case-01">ดูสถาปัตยกรรม 5 ชั้น (M365)</a>
+          </div>
+        </div>
+
+        <!-- 3 Hero Anchors Only -->
+        <aside class="anchors-stack" aria-label="ตัวเลขหลักอ้างอิง">
+          <div class="anchor-tile">
+            <span class="anchor-label">Portfolio Scale</span>
+            <div class="anchor-value">54 Projects</div>
+            <div class="anchor-sub">โครงการที่วางมาตรฐานโครงสร้างเอกสาร การตั้งรหัส การควบคุมเวอร์ชัน และการติดตามสถานะครบวงจร</div>
+          </div>
+          <div class="anchor-tile">
+            <span class="anchor-label">Contract Budget Governed</span>
+            <div class="anchor-value">THB 370M+</div>
+            <div class="anchor-sub">มูลค่าสัญญารวม (THB 370,035,165) ภายใต้ระบบตรวจสอบต้นทุน การวางบิล และรายงานคาดการณ์</div>
+          </div>
+          <div class="anchor-tile is-amber">
+            <span class="anchor-label">Academic Rigor</span>
+            <div class="anchor-value">GPA 3.81</div>
+            <div class="anchor-sub">เกียรตินิยมอันดับ 1 ด้านการเงินและการธนาคาร (First Class Honors) ต่อยอดสู่การออกแบบระบบที่เน้นหลักฐาน</div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 2. PHILOSOPHY SECTION (Streamlined to 4 Steps) -->
+    <section id="philosophy" aria-labelledby="philosophy-heading">
+      <div class="section-header">
+        <span class="mono-tag">DESIGN PHILOSOPHY &middot; 4-STAGE ARCHITECTURE</span>
+        <h2 id="philosophy-heading" class="section-title">1. Intent &rarr; 2. Structure &rarr; 3. Governance &rarr; 4. Operation</h2>
+        <p class="section-lede">
+          ก่อนสร้างเครื่องมือหรือเขียนกฎอัตโนมัติ ทุกงานเริ่มต้นจากการตั้งคำถามเชิงโครงสร้าง 4 ขั้น เพื่อให้ระบบที่สร้างขึ้นทนต่อความเปลี่ยนแปลงและตรวจสอบได้จริง คลิกแต่ละขั้นเพื่อดูคำถามหลักเชิงสถาปัตยกรรม
+        </p>
+      </div>
+
+      <div class="philosophy-grid" role="group" aria-label="หลักการออกแบบระบบ 4 ขั้น">
+        <button type="button" class="phil-card" id="phil-btn-0" aria-pressed="true" onclick="selectPhilosophy(0)">
+          <span class="phil-step-num">STEP 01</span>
+          <h3 class="phil-title">1. Intent</h3>
+          <p class="phil-desc">กำหนดเจตจำนงและผลลัพธ์จริงที่ระบบต้องรับผิดชอบให้เกิดขึ้น</p>
+        </button>
+        <button type="button" class="phil-card" id="phil-btn-1" aria-pressed="false" onclick="selectPhilosophy(1)">
+          <span class="phil-step-num">STEP 02</span>
+          <h3 class="phil-title">2. Structure</h3>
+          <p class="phil-desc">แยกชั้นข้อมูล ความสัมพันธ์ และขอบเขตระหว่างต้นทางกับสถานะ</p>
+        </button>
+        <button type="button" class="phil-card" id="phil-btn-2" aria-pressed="false" onclick="selectPhilosophy(2)">
+          <span class="phil-step-num">STEP 03</span>
+          <h3 class="phil-title">3. Governance</h3>
+          <p class="phil-desc">วางเงื่อนไข Binary, สิทธิ์ความรับผิดชอบ และจุดสกัดความเสี่ยง</p>
+        </button>
+        <button type="button" class="phil-card" id="phil-btn-3" aria-pressed="false" onclick="selectPhilosophy(3)">
+          <span class="phil-step-num">STEP 04</span>
+          <h3 class="phil-title">4. Operation</h3>
+          <p class="phil-desc">ขับเคลื่อนงานจริงที่ทำซ้ำได้ และมี Audit Trail ตรวจสอบย้อนกลับ</p>
+        </button>
+      </div>
+
+      <div class="panel phil-detail-bar" aria-live="polite">
+        <div>
+          <span class="mono-code" id="phil-detail-code">STEP 01 // INTENT</span>
+          <h3 id="phil-detail-title" style="margin: var(--space-xs) 0; font-size: 1.15rem;">เป้าหมายหลักของระบบคืออะไร และต้องมีเงื่อนไขใดจึงจะสำเร็จ</h3>
+          <p id="phil-detail-text" style="margin: 0; color: var(--on-surface-variant);">
+            ไม่เริ่มจากการเลือกซอฟต์แวร์หรือสร้างฟอร์มทันที แต่กำหนดจุดมุ่งหมายสุดท้ายก่อน (เช่น การปิดงบและออกใบแจ้งหนี้ได้โดยข้อมูลไม่ตกหล่น) เพื่อย้อนกลับมาวางตัวแปรที่จำเป็นทั้งหมด
+          </p>
+        </div>
+        <div class="well">
+          <span class="mono-code" style="color: var(--primary);">ARCHITECTURAL OUTPUT</span>
+          <p id="phil-detail-output" style="margin: var(--space-xs) 0 0 0; font-size: 0.9375rem;">
+            ขอบเขตความรับผิดชอบของระบบ (System Boundary) และเกณฑ์ชี้วัดความถูกต้องของผลลัพธ์ปลายทาง
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. CASE STUDY 01 + INTERACTIVE 5-LAYER EXPLORER -->
+    <section id="case-01" aria-labelledby="case01-heading">
+      <div class="section-header">
+        <span class="mono-tag">CASE STUDY 01 &middot; ENTERPRISE GOVERNANCE &amp; DATA PIPELINE</span>
+        <h2 id="case01-heading" class="section-title">M365 &amp; Finance Governance Engine</h2>
+        <p class="section-lede">
+          วางโครงสร้างสถาปัตยกรรมสารสนเทศและการเงินบน Microsoft 365 สำหรับพอร์ต 54 โครงการ มูลค่าสัญญารวมกว่า 370 ล้านบาท โดยแยกคลังเอกสารต้นทางออกจากชั้นสถานะและกลไกอัตโนมัติ
+        </p>
+      </div>
+
+      <!-- 4-Stage Case Study Breakdown -->
+      <div class="stage-grid">
+        <article class="stage-card">
+          <span class="stage-index">01. PROBLEM</span>
+          <h3 class="stage-heading">ข้อมูลกระจัดกระจายและ Version Drift</h3>
+          <p class="stage-text">
+            แฟ้มโครงการหลายปีที่เก็บเอกสารปะปนกันทำให้เกิดไฟล์ซ้ำซ้อน ขาดจุดอ้างอิงระหว่างสัญญา (SO) กับเอกสารวางบิล และการส่งต่อข้ามฝ่ายแบบ Manual ก่อให้เกิดคอขวดก่อนปิดรอบบัญชี
+          </p>
+        </article>
+        <article class="stage-card">
+          <span class="stage-index">02. ARCHITECTURE</span>
+          <h3 class="stage-heading">แยกชั้น Reader ออกจาก State Engine</h3>
+          <p class="stage-text">
+            จัดโครงสร้าง M365 เป็น 5 ชั้นชัดเจน แยกไฟล์ต้นทาง (Reader) ออกจากชั้นสถานะ (Lists) และตรรกะคำนวณ โดยยึดลำดับ Cost Tracking &rarr; Billing Reconciliation &rarr; Project Status
+          </p>
+        </article>
+        <article class="stage-card">
+          <span class="stage-index">03. EXECUTION</span>
+          <h3 class="stage-heading">มาตรฐานเอกสารและ Pipeline อัตโนมัติ</h3>
+          <p class="stage-text">
+            วางมาตรฐานแฟ้ม PTTEP Service Order, Timesheet, Budget และสายเอกสาร QT &rarr; BL &rarr; INV &rarr; WHT พร้อมฟอร์ม Project Activation, Billing Request และรายงาน WIP / Sales Projection
+          </p>
+        </article>
+        <article class="stage-card">
+          <span class="stage-index">04. IMPACT</span>
+          <h3 class="stage-heading">Auditability และความชัดเจนข้ามสายงาน</h3>
+          <p class="stage-text">
+            ยกระดับความพร้อมในการตรวจสอบบัญชี ลดการทวนถามสถานะซ้ำซ้อนระหว่างทีม AE, Admin, Project Control และ Finance พร้อมรักษาความสอดคล้องของสถานะโครงการตลอดอายุสัญญา
+          </p>
+        </article>
+      </div>
+
+      <!-- Logical Flow Strip -->
+      <div class="flow-strip-wrap" aria-label="สายการไหลของข้อมูลและเอกสารโครงการ">
+        <div class="flow-strip-header">
+          <span class="mono-code" style="color: var(--primary);">LOGICAL FLOW STRIP &middot; END-TO-END DATA PIPELINE</span>
+          <span class="mono-code" style="color: var(--on-surface-variant);">SOURCE (REF/READER) &rarr; PROCESS &rarr; VERIFIED CLOSE</span>
+        </div>
+        <div class="flow-strip">
+          <div class="flow-node">
+            <span class="flow-step-tag">01 // CONTRACT &amp; REF</span>
+            <div class="flow-node-title">Contract, SO &amp; Budget</div>
+            <div class="flow-node-sub">PTTEP SO, Other SO, Project Budget, Timesheet (Reader)</div>
+          </div>
+          <div class="flow-node">
+            <span class="flow-step-tag">02 // ACTIVATION</span>
+            <div class="flow-node-title">Project Activation</div>
+            <div class="flow-node-sub">QT / SO / PO Sign-off, Material Booking &amp; List Setup</div>
+          </div>
+          <div class="flow-node">
+            <span class="flow-step-tag">03 // DOC CHAIN</span>
+            <div class="flow-node-title">QT &rarr; BL &rarr; INV &rarr; WHT</div>
+            <div class="flow-node-sub">Incoming &amp; Outgoing Docs Linked via QT No. &amp; Metadata</div>
+          </div>
+          <div class="flow-node">
+            <span class="flow-step-tag">04 // BILLING FLOW</span>
+            <div class="flow-node-title">Billing Request</div>
+            <div class="flow-node-sub">End-to-End Tracking Triggered by BL / INV Issue Events</div>
+          </div>
+          <div class="flow-node">
+            <span class="flow-step-tag">05 // REPORTING</span>
+            <div class="flow-node-title">Sales Est. &amp; WIP Report</div>
+            <div class="flow-node-sub">Projection Basis, Plan vs Actual &amp; Folder Status Views</div>
+          </div>
+          <div class="flow-node is-final">
+            <span class="flow-step-tag">06 // RECONCILED</span>
+            <div class="flow-node-title">Final / Verified Close</div>
+            <div class="flow-node-sub">Close or Adjustment Entry Recorded in Project Folder</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive 5-Layer Explorer -->
+      <div style="margin-top: var(--space-xl);">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-sm);">
+          <h3 style="margin: 0; font-size: 1.25rem; font-family: var(--font-headline);">Interactive 5-Layer Architecture Explorer</h3>
+          <span class="thai-note">คลิกเลือกแต่ละชั้นเพื่อดูบทบาท Input / Output และหลักฐานในระบบ</span>
+        </div>
+
+        <div class="explorer-split">
+          <div class="layer-stack" role="tablist" aria-label="ชั้นสถาปัตยกรรม Microsoft 365 ทั้ง 5 ชั้น">
+            <button type="button" class="layer-btn" role="tab" id="layer-tab-0" aria-selected="true" onclick="selectLayer(0)">
+              <div class="layer-btn-main">
+                <span class="layer-btn-code">LAYER 01</span>
+                <span class="layer-btn-name">SharePoint Online</span>
+                <span class="layer-btn-role">Project Reality Container</span>
+              </div>
+              <span class="layer-badge">READER / FILES</span>
+            </button>
+            <button type="button" class="layer-btn" role="tab" id="layer-tab-1" aria-selected="false" onclick="selectLayer(1)">
+              <div class="layer-btn-main">
+                <span class="layer-btn-code">LAYER 02</span>
+                <span class="layer-btn-name">Microsoft Lists</span>
+                <span class="layer-btn-role">State Layer</span>
+              </div>
+              <span class="layer-badge">STATE TRACKER</span>
+            </button>
+            <button type="button" class="layer-btn" role="tab" id="layer-tab-2" aria-selected="false" onclick="selectLayer(2)">
+              <div class="layer-btn-main">
+                <span class="layer-btn-code">LAYER 03</span>
+                <span class="layer-btn-name">Folder Metadata</span>
+                <span class="layer-btn-role">Abstraction Layer</span>
+              </div>
+              <span class="layer-badge">CLASSIFICATION</span>
+            </button>
+            <button type="button" class="layer-btn" role="tab" id="layer-tab-3" aria-selected="false" onclick="selectLayer(3)">
+              <div class="layer-btn-main">
+                <span class="layer-btn-code">LAYER 04</span>
+                <span class="layer-btn-name">Excel</span>
+                <span class="layer-btn-role">Financial Processing Layer</span>
+              </div>
+              <span class="layer-badge">CALCULATION</span>
+            </button>
+            <button type="button" class="layer-btn" role="tab" id="layer-tab-4" aria-selected="false" onclick="selectLayer(4)">
+              <div class="layer-btn-main">
+                <span class="layer-btn-code">LAYER 05</span>
+                <span class="layer-btn-name">Power Automate</span>
+                <span class="layer-btn-role">Event Engine</span>
+              </div>
+              <span class="layer-badge">ROUTING &amp; FLOW</span>
+            </button>
+          </div>
+
+          <div class="panel layer-detail-panel" role="tabpanel" aria-live="polite">
+            <div class="detail-meta-row">
+              <span class="chip" id="layer-detail-code">LAYER 01 &middot; PROJECT REALITY CONTAINER</span>
+              <span class="chip is-sage" id="layer-detail-store">Data Store: REF / File Reader</span>
+            </div>
+            <div>
+              <h3 id="layer-detail-title" style="margin: 0 0 var(--space-xs) 0; font-size: 1.35rem;">SharePoint Online &mdash; คลังหลักฐานจริงของโครงการ</h3>
+              <p id="layer-detail-summary" style="margin: 0; color: var(--on-surface-variant);">
+                ทำหน้าที่เก็บไฟล์ต้นฉบับและเอกสารสัญญาที่มีผลผูกพันทางกฎหมายและการเงิน เป็นแหล่งอ้างอิงอ่านค่า (Reader) ที่ไม่นำมาปะปนกับตารางสถานะชั่วคราว
+              </p>
+            </div>
+
+            <div class="io-grid">
+              <div class="well">
+                <span class="mono-code" style="color: var(--primary);">INPUTS</span>
+                <p id="layer-detail-input" style="margin: var(--space-xs) 0 0 0; font-size: 0.9rem; color: var(--on-surface);">
+                  เอกสารลงนามจริง: Contract, PTTEP Service Order, Other SO, Timesheet และ Project Budget ตั้งต้น
+                </p>
+              </div>
+              <div class="well">
+                <span class="mono-code" style="color: var(--tertiary);">OUTPUTS</span>
+                <p id="layer-detail-output" style="margin: var(--space-xs) 0 0 0; font-size: 0.9rem; color: var(--on-surface);">
+                  แหล่งอ้างอิงเวอร์ชันเดียวที่ตรวจสอบได้ (Single Audit Source) พร้อมลิงก์รหัสโครงการสำหรับชั้นถัดไป
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <span class="mono-code" style="color: var(--on-surface-variant);">ARTIFACT / OBJECTS IN THIS LAYER</span>
+              <div class="artifact-tags" id="layer-detail-artifacts" style="margin-top: var(--space-xs);">
+                <span class="artifact-tag">PTTEP Service Order</span>
+                <span class="artifact-tag">Project Folder</span>
+                <span class="artifact-tag">Timesheet</span>
+                <span class="artifact-tag">Project Budget</span>
+                <span class="artifact-tag">QT / BL / INV / WHT Archive</span>
+              </div>
+            </div>
+
+            <div style="border-top: var(--hairline); padding-top: var(--space-sm);">
+              <span class="mono-code" style="color: var(--warning);">DESIGN RATIONALE</span>
+              <p id="layer-detail-rationale" style="margin: var(--space-xs) 0 0 0; font-size: 0.92rem; color: var(--on-surface-variant);">
+                การกำหนดให้ SharePoint เป็น Reality Container (Reader) ช่วยตัดปัญหาผู้ใช้แก้ไขตัวเลขทับไฟล์ต้นฉบับ และทำให้การตรวจสอบย้อนหลังแยกชัดระหว่าง "เอกสารจริง" กับ "รายงานสถานะ"
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. DECISION NODE EXPLORER (CORE CENTERPIECE) -->
+    <section id="decision-explorer" aria-labelledby="decision-heading">
+      <div class="section-header">
+        <span class="mono-tag">CENTERPIECE &middot; DECISION TRACEABILITY &amp; SWIMLANE LOGIC</span>
+        <h2 id="decision-heading" class="section-title">Decision Node Explorer: ออกแบบทางแยกให้ตรวจสอบย้อนกลับได้</h2>
+        <p class="section-lede">
+          หัวใจของระบบไม่ใช่แค่การเก็บไฟล์ แต่คือการขจัดความคลุมเครือด้วย <strong>Binary Decision Nodes (Yes / No)</strong> ข้าม 4 สายงาน (AE, Admin, Project Control, Finance) ทดลองสลับเงื่อนไข <strong>ผ่านเกณฑ์ (YES)</strong> หรือ <strong>พบความเสี่ยง/ข้อยกเว้น (NO)</strong> เพื่อดูเส้นทางและการบันทึก Audit Trail
+        </p>
+      </div>
+
+      <div class="decision-shell">
+        <div class="decision-toolbar">
+          <div class="node-tabs" role="tablist" aria-label="เลือกจุดตัดสินใจในกระบวนการ">
+            <button type="button" class="node-tab" role="tab" id="dnode-tab-0" aria-selected="true" onclick="selectDecisionNode(0)">D1: Project Activation</button>
+            <button type="button" class="node-tab" role="tab" id="dnode-tab-1" aria-selected="false" onclick="selectDecisionNode(1)">D2: Cost &amp; Timesheet</button>
+            <button type="button" class="node-tab" role="tab" id="dnode-tab-2" aria-selected="false" onclick="selectDecisionNode(2)">D3: Billing Trigger</button>
+            <button type="button" class="node-tab" role="tab" id="dnode-tab-3" aria-selected="false" onclick="selectDecisionNode(3)">D4: Risk Escalation</button>
+            <button type="button" class="node-tab" role="tab" id="dnode-tab-4" aria-selected="false" onclick="selectDecisionNode(4)">D5: Final Close &amp; WHT</button>
+          </div>
+
+          <div class="condition-switch" role="group" aria-label="จำลองผลการตัดสินใจ">
+            <button type="button" class="cond-btn is-yes" id="cond-btn-yes" aria-pressed="true" onclick="setDecisionCondition('yes')">YES &middot; ผ่านเกณฑ์ (Pass)</button>
+            <button type="button" class="cond-btn is-no" id="cond-btn-no" aria-pressed="false" onclick="setDecisionCondition('no')">NO &middot; ข้อยกเว้น (Escalate)</button>
+          </div>
+        </div>
+
+        <div class="decision-workspace">
+          <!-- Interactive SVG Swimlane & Binary Node Schematic -->
+          <div class="svg-schematic-box">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span class="mono-code" style="color: var(--primary);">SWIMLANE TRACEABILITY SCHEMATIC</span>
+              <span class="mono-code" id="svg-active-badge" style="color: var(--primary);">NODE D1 &middot; PATH: YES</span>
+            </div>
+
+            <svg viewBox="0 0 640 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="แผนภาพ Swimlane แสดงจุดตัดสินใจ Binary 4 สายงาน">
+              <!-- 4 Swimlanes -->
+              <rect x="8" y="10" width="624" height="72" rx="6" fill="var(--surface-container-low)" stroke="var(--outline-variant)" stroke-width="1"/>
+              <rect x="8" y="90" width="624" height="72" rx="6" fill="var(--surface-container-low)" stroke="var(--outline-variant)" stroke-width="1"/>
+              <rect x="8" y="170" width="624" height="72" rx="6" fill="var(--surface-container-low)" stroke="var(--outline-variant)" stroke-width="1"/>
+              <rect x="8" y="250" width="624" height="72" rx="6" fill="var(--surface-container-low)" stroke="var(--outline-variant)" stroke-width="1"/>
+
+              <!-- Swimlane Labels -->
+              <text x="20" y="34" fill="var(--on-surface-variant)" font-family="Geist Mono, monospace" font-size="11" font-weight="600">LANE 01</text>
+              <text x="20" y="54" fill="var(--on-surface)" font-family="Noto Sans Thai, sans-serif" font-size="13" font-weight="700">AE (Account)</text>
+
+              <text x="20" y="114" fill="var(--on-surface-variant)" font-family="Geist Mono, monospace" font-size="11" font-weight="600">LANE 02</text>
+              <text x="20" y="134" fill="var(--on-surface)" font-family="Noto Sans Thai, sans-serif" font-size="13" font-weight="700">Admin</text>
+
+              <text x="20" y="194" fill="var(--on-surface-variant)" font-family="Geist Mono, monospace" font-size="11" font-weight="600">LANE 03</text>
+              <text x="20" y="214" fill="var(--on-surface)" font-family="Noto Sans Thai, sans-serif" font-size="13" font-weight="700">Project Control</text>
+
+              <text x="20" y="274" fill="var(--on-surface-variant)" font-family="Geist Mono, monospace" font-size="11" font-weight="600">LANE 04</text>
+              <text x="20" y="294" fill="var(--on-surface)" font-family="Noto Sans Thai, sans-serif" font-size="13" font-weight="700">Finance</text>
+
+              <!-- Base horizontal flow backbone -->
+              <line x1="150" y1="46" x2="210" y2="126" stroke="var(--outline)" stroke-width="1.5" stroke-dasharray="4 3"/>
+              <line x1="210" y1="126" x2="315" y2="206" stroke="var(--outline)" stroke-width="1.5" stroke-dasharray="4 3"/>
+              <line x1="315" y1="206" x2="415" y2="286" stroke="var(--outline)" stroke-width="1.5" stroke-dasharray="4 3"/>
+              <line x1="415" y1="286" x2="500" y2="206" stroke="var(--outline)" stroke-width="1.5" stroke-dasharray="4 3"/>
+              <line x1="500" y1="206" x2="575" y2="286" stroke="var(--outline)" stroke-width="1.5" stroke-dasharray="4 3"/>
+
+              <!-- Dynamic active highlight path -->
+              <path id="svg-active-path" d="M 150 46 L 210 126 L 265 126" fill="none" stroke="var(--primary)" stroke-width="3" stroke-linecap="round"/>
+
+              <!-- Decision Node Markers (D1..D5) -->
+              <g id="svg-node-0" style="cursor: pointer;" onclick="selectDecisionNode(0)">
+                <polygon points="210,104 234,126 210,148 186,126" fill="var(--surface-container)" stroke="var(--primary)" stroke-width="2"/>
+                <text x="210" y="130" text-anchor="middle" fill="var(--on-surface)" font-family="Geist Mono, monospace" font-size="11" font-weight="700">D1</text>
+              </g>
+              <g id="svg-node-1" style="cursor: pointer;" onclick="selectDecisionNode(1)">
+                <polygon points="315,184 339,206 315,228 291,206" fill="var(--surface-container)" stroke="var(--outline)" stroke-width="1.5"/>
+                <text x="315" y="210" text-anchor="middle" fill="var(--on-surface)" font-family="Geist Mono, monospace" font-size="11" font-weight="700">D2</text>
+              </g>
+              <g id="svg-node-2" style="cursor: pointer;" onclick="selectDecisionNode(2)">
+                <polygon points="415,264 439,286 415,308 391,286" fill="var(--surface-container)" stroke="var(--outline)" stroke-width="1.5"/>
+                <text x="415" y="290" text-anchor="middle" fill="var(--on-surface)" font-family="Geist Mono, monospace" font-size="11" font-weight="700">D3</text>
+              </g>
+              <g id="svg-node-3" style="cursor: pointer;" onclick="selectDecisionNode(3)">
+                <polygon points="500,184 524,206 500,228 476,206" fill="var(--surface-container)" stroke="var(--outline)" stroke-width="1.5"/>
+                <text x="500" y="210" text-anchor="middle" fill="var(--on-surface)" font-family="Geist Mono, monospace" font-size="11" font-weight="700">D4</text>
+              </g>
+              <g id="svg-node-4" style="cursor: pointer;" onclick="selectDecisionNode(4)">
+                <polygon points="575,264 599,286 575,308 551,286" fill="var(--surface-container)" stroke="var(--outline)" stroke-width="1.5"/>
+                <text x="575" y="290" text-anchor="middle" fill="var(--on-surface)" font-family="Geist Mono, monospace" font-size="11" font-weight="700">D5</text>
+              </g>
+
+              <!-- Origin AE Trigger -->
+              <rect x="115" y="30" width="70" height="32" rx="6" fill="var(--surface-container-high)" stroke="var(--outline)" stroke-width="1"/>
+              <text x="150" y="50" text-anchor="middle" fill="var(--on-surface)" font-family="Geist Mono, monospace" font-size="10">QT / SO</text>
+
+              <!-- Output State Box -->
+              <rect id="svg-outcome-rect" x="262" y="108" width="110" height="36" rx="6" fill="var(--surface-container-high)" stroke="var(--primary)" stroke-width="1.5"/>
+              <text id="svg-outcome-text" x="317" y="130" text-anchor="middle" fill="var(--primary)" font-family="Geist Mono, monospace" font-size="10" font-weight="600">LIST INIT</text>
+            </svg>
+
+            <div class="stepper-footer">
+              <button type="button" class="btn btn-secondary" style="min-height: 44px; padding: var(--space-xs) var(--space-md);" onclick="stepDecisionNode(-1)">&larr; Node ก่อนหน้า</button>
+              <span class="mono-code" id="dnode-step-counter" style="color: var(--on-surface-variant);">NODE 1 OF 5</span>
+              <button type="button" class="btn btn-secondary" style="min-height: 44px; padding: var(--space-xs) var(--space-md);" onclick="stepDecisionNode(1)">Node ถัดไป &rarr;</button>
+            </div>
+          </div>
+
+          <!-- Decision Traceability Readout -->
+          <div class="panel decision-readout" aria-live="polite">
+            <div class="detail-meta-row">
+              <span class="chip" id="dnode-code-chip">D1 &middot; PROJECT ACTIVATION GATE</span>
+              <span class="chip is-sage" id="dnode-owner-chip">Owner: Admin &amp; AE</span>
+            </div>
+
+            <h3 id="dnode-title" style="margin: 0; font-size: 1.25rem;">การตรวจรับเอกสารตั้งต้นและเปิดโครงสร้างโครงการ</h3>
+
+            <div class="trace-row">
+              <span class="trace-label">Input Evidence (หลักฐานตั้งต้นที่ระบบต้องตรวจ)</span>
+              <div class="trace-val" id="dnode-evidence">เอกสาร QT / SO / PO ที่ลงนามแล้ว, แบบฟอร์ม Project Activation, และงบประมาณตั้งต้น (Project Budget)</div>
+            </div>
+
+            <div class="trace-row">
+              <span class="trace-label">Binary Decision Rule (เกณฑ์ตัดสินใจ YES / NO)</span>
+              <div class="trace-val" id="dnode-rule">เอกสารสัญญาครบถ้วน มีรหัส QT/SO ตรงกัน และตัวเลขงบประมาณสอดคล้องกับ Sales Estimation หรือไม่?</div>
+            </div>
+
+            <div class="trace-outcome-box" id="dnode-outcome-box">
+              <span class="trace-label" id="dnode-outcome-label" style="color: var(--primary);">OUTCOME WHEN YES &rarr; STATE TRANSITION</span>
+              <div class="trace-val" id="dnode-outcome-text" style="font-weight: 600;">
+                สร้าง Project Folder ตามโครงสร้างมาตรฐาน พร้อมบันทึกสถานะ Active ลงใน Microsoft Lists และส่งต่อการจองทรัพยากร
+              </div>
+            </div>
+
+            <div class="trace-row" style="border-bottom: none; padding-bottom: 0;">
+              <span class="trace-label">Audit Trail Record (ร่องรอยที่ถูกบันทึกอัตโนมัติ)</span>
+              <div class="trace-val" id="dnode-audit" style="font-family: var(--font-label); font-size: 0.84rem; color: var(--on-surface-variant);">
+                [LOG] Activation_Timestamp | Signoff_Ref | Budget_Baseline_Hash &rarr; Immutable in SharePoint &amp; Lists
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. SITUATIONAL FRAMEWORK (Streamlined: 4 Pillars + V1 -> V2 -> V3) -->
+    <section id="situational" aria-labelledby="situational-heading">
+      <div class="section-header">
+        <span class="mono-tag">SITUATIONAL FRAMEWORK &middot; FRICTION REDUCTION &amp; PACING</span>
+        <h2 id="situational-heading" class="section-title">กรอบจัดการแรงเสียดทานและการปรับจังหวะ (V1 &rarr; V2 &rarr; V3)</h2>
+        <p class="section-lede">
+          โครงสร้างข้อมูลที่ดีอาจสะดุดได้เมื่อต้องประสานงานภายใต้แรงกดดัน กรอบนี้ช่วยลดแรงเสียดทานเชิงปฏิบัติการ (Operational Friction) โดยปรับความเข้มข้นของการตอบสนองตามระดับความชัดเจนของข้อมูล
+        </p>
+      </div>
+
+      <!-- 4 Core Friction-Reduction Concepts -->
+      <div class="friction-grid" role="group" aria-label="4 แกนลดแรงเสียดทานในการตัดสินใจ">
+        <button type="button" class="friction-btn" id="fric-btn-0" aria-pressed="true" onclick="selectFriction(0)">
+          <span class="mono-code" style="color: var(--primary);">01 // FRICTION</span>
+          <h3 class="phil-title">Operational Friction</h3>
+          <p class="phil-desc">ลดแรงต้านจากการส่งต่อข้อมูลที่ขาดช่วงหรือการทวนถามซ้ำซ้อน</p>
+        </button>
+        <button type="button" class="friction-btn" id="fric-btn-1" aria-pressed="false" onclick="selectFriction(1)">
+          <span class="mono-code" style="color: var(--primary);">02 // FILTER</span>
+          <h3 class="phil-title">Signal vs Noise</h3>
+          <p class="phil-desc">แยกข้อเท็จจริงที่ต้องใช้ตัดสินใจออกจากอารมณ์และความเร่งด่วนเทียม</p>
+        </button>
+        <button type="button" class="friction-btn" id="fric-btn-2" aria-pressed="false" onclick="selectFriction(2)">
+          <span class="mono-code" style="color: var(--primary);">03 // BOUNDS</span>
+          <h3 class="phil-title">Human Constraints</h3>
+          <p class="phil-desc">คำนึงถึงขีดจำกัดความจุการรับรู้และแรงกดดันของคู่กรณี</p>
+        </button>
+        <button type="button" class="friction-btn" id="fric-btn-3" aria-pressed="false" onclick="selectFriction(3)">
+          <span class="mono-code" style="color: var(--primary);">04 // ANCHOR</span>
+          <h3 class="phil-title">Information Clarity</h3>
+          <p class="phil-desc">ใช้ข้อมูลที่มีความคลุมเครือต่ำเป็นจุดอ้างอิงร่วมก่อนลงมือทำ</p>
+        </button>
+      </div>
+
+      <div class="well" style="margin-top: var(--space-md);" aria-live="polite">
+        <span class="mono-code" id="fric-detail-tag" style="color: var(--primary);">APPLICATION IN DECISION DESIGN // OPERATIONAL FRICTION</span>
+        <p id="fric-detail-text" style="margin: var(--space-xs) 0 0 0; color: var(--on-surface);">
+          เมื่อฝ่ายปฏิบัติการและฝ่ายการเงินมองเห็นสถานะเอกสารและเกณฑ์ตัดสินใจชุดเดียวกันล่วงหน้า แรงเสียดทานจากการติดตามใบแจ้งหนี้หรือเอกสารอนุมัติล่าช้าจะเปลี่ยนจาก "การต่อรองด้วยความกังวล" เป็น "การตรวจสอบตามข้อเท็จจริง"
+        </p>
+      </div>
+
+      <!-- V1 -> V2 -> V3 Progression -->
+      <div class="v-progression">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-sm);">
+          <span class="mono-code" style="color: var(--on-surface);">ADAPTIVE PROGRESSION &middot; V1 &rarr; V2 &rarr; V3</span>
+          <span class="thai-note">เลือกโหมดตามความชัดเจนของข้อมูลในสถานการณ์จริง</span>
+        </div>
+
+        <div class="v-steps-row" role="group" aria-label="ลำดับพัฒนาการ V1 ถึง V3">
+          <button type="button" class="v-card" data-mode="v1" id="v-btn-0" aria-pressed="true" onclick="selectVMode(0)">
+            <span class="mono-code" style="color: var(--warning);">V1 &middot; HIGH AMBIGUITY</span>
+            <h3 class="phil-title">Containment &amp; Stabilization</h3>
+            <p class="phil-desc">เมื่อข้อมูลยังไม่นิ่งหรือเกิดแรงต้านสูง: ชะลอจังหวะ ไม่เร่งปิดดีลบนข้อมูลดิบที่บิดเบือน และลดอุณหภูมิการปะทะ</p>
+          </button>
+          <button type="button" class="v-card" data-mode="v2" id="v-btn-1" aria-pressed="false" onclick="selectVMode(1)">
+            <span class="mono-code" style="color: var(--primary);">V2 &middot; EMERGING CLARITY</span>
+            <h3 class="phil-title">Calibration &amp; Alignment</h3>
+            <p class="phil-desc">เมื่อเริ่มมีหลักฐานชัดเจนขึ้น: เทียบจุดต่างระหว่างข้อเท็จจริงกับความเข้าใจของแต่ละฝ่าย และปรับจังหวะให้ตรงกติกา</p>
+          </button>
+          <button type="button" class="v-card" data-mode="v3" id="v-btn-2" aria-pressed="false" onclick="selectVMode(2)">
+            <span class="mono-code" style="color: var(--tertiary);">V3 &middot; HIGH CLARITY</span>
+            <h3 class="phil-title">Precision Execution</h3>
+            <p class="phil-desc">เมื่อข้อมูลโปร่งใสและครบถ้วน: ตัดสินใจตาม Binary Rules ทันที ส่งต่อสายงานอัตโนมัติ และปิดวงจรการติดตาม</p>
+          </button>
+        </div>
+
+        <div class="panel" aria-live="polite">
+          <div class="detail-meta-row" style="margin-bottom: var(--space-xs);">
+            <span class="chip is-amber" id="v-detail-badge">MODE V1 &middot; CONTAINMENT PROTOCOL</span>
+            <span class="mono-code" id="v-detail-trigger" style="color: var(--on-surface-variant);">Trigger: ข้อมูลขัดแย้ง / แรงต้านสูง</span>
+          </div>
+          <p id="v-detail-action" style="margin: 0; color: var(--on-surface);">
+            <strong>แนวทางการตัดสินใจ:</strong> หยุดการป้อนเงื่อนไขที่สร้างแรงต้านเพิ่ม (Break Loop) แยกตัวเลข/ข้อเท็จจริงที่ยืนยันได้แล้วออกจากสมมติฐาน แล้วกำหนดเวลาตรวจสอบซ้ำที่แน่นอนแทนการคาดคั้น
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. CASE STUDY 02: RBR & KNOWLEDGE ARCHITECTURE -->
+    <section id="case-02" aria-labelledby="case02-heading">
+      <div class="section-header">
+        <span class="mono-tag">CASE STUDY 02 &middot; KNOWLEDGE ARCHITECTURE &amp; HANDOVER CONTINUITY</span>
+        <h2 id="case02-heading" class="section-title">Reference Before Reinvention (RBR) &amp; Knowledge Architecture</h2>
+        <p class="section-lede">
+          ระบบจัดเก็บองค์ความรู้ 3 ระดับ (Core Specs &rarr; Benchmark Logs &rarr; SOPs) เพื่อป้องกันการคิดค้นซ้ำซ้อน และทำให้ผู้รับช่วงงานต่อ (Handover Continuity) ทำงานได้ทันทีโดยไม่สูญเสียบริบทเบื้องหลัง
+        </p>
+      </div>
+
+      <div class="rbr-grid">
+        <div class="rbr-tiers" role="tablist" aria-label="ลำดับชั้น RBR Taxonomy">
+          <button type="button" class="rbr-tier-btn" role="tab" id="rbr-tab-0" aria-selected="true" onclick="selectRbrTier(0)">
+            <span class="mono-code" style="color: var(--primary);">TIER 01 // CORE SPECS</span>
+            <strong style="font-size: 1.05rem;">Core Specs &mdash; สถาปัตยกรรมและเหตุผลเชิงโครงสร้าง</strong>
+            <span style="font-size: 0.88rem; color: var(--on-surface-variant);">นิยามขอบเขต ตัวแปรตั้งต้น และเหตุผลว่าทำไมระบบจึงถูกออกแบบเช่นนี้</span>
+          </button>
+          <div class="rbr-flow-connector" aria-hidden="true">&darr; ก่อให้เกิดการทดสอบและบันทึกผล (Traceable Evidence) &darr;</div>
+          <button type="button" class="rbr-tier-btn" role="tab" id="rbr-tab-1" aria-selected="false" onclick="selectRbrTier(1)">
+            <span class="mono-code" style="color: var(--primary);">TIER 02 // BENCHMARK LOGS</span>
+            <strong style="font-size: 1.05rem;">Benchmark Logs &mdash; บันทึกกรณีศึกษาและบทเรียนจริง</strong>
+            <span style="font-size: 0.88rem; color: var(--on-surface-variant);">รวบรวม Failure Modes, กรณีเปรียบเทียบ และผลการปรับจูนจากหน้างานจริง</span>
+          </button>
+          <div class="rbr-flow-connector" aria-hidden="true">&darr; สกัดเป็นคู่มือปฏิบัติการมาตรฐาน (Handover Continuity) &darr;</div>
+          <button type="button" class="rbr-tier-btn" role="tab" id="rbr-tab-2" aria-selected="false" onclick="selectRbrTier(2)">
+            <span class="mono-code" style="color: var(--tertiary);">TIER 03 // SOPs</span>
+            <strong style="font-size: 1.05rem;">SOPs &mdash; คู่มือปฏิบัติงานและการส่งต่องาน</strong>
+            <span style="font-size: 0.88rem; color: var(--on-surface-variant);">ขั้นตอนการทำงาน Checklists และคู่มือส่งมอบที่ทีมใหม่ใช้ปฏิบัติงานได้ทันที</span>
+          </button>
+        </div>
+
+        <div class="panel" style="display: grid; gap: var(--space-md);" role="tabpanel" aria-live="polite">
+          <div class="detail-meta-row">
+            <span class="chip" id="rbr-detail-chip">TIER 01 &middot; FOUNDATIONAL KNOWLEDGE</span>
+            <span class="chip is-sage">Handover Continuity Ready</span>
+          </div>
+          <div>
+            <h3 id="rbr-detail-title" style="margin: 0 0 var(--space-xs) 0; font-size: 1.3rem;">Core Specs: รักษาเจตจำนงและตรรกะของระบบ</h3>
+            <p id="rbr-detail-desc" style="margin: 0; color: var(--on-surface-variant);">
+              จัดเก็บเอกสารออกแบบระบบฉบับสมบูรณ์ (เช่น โครงสร้าง M365 5 ชั้น และนิยาม Decision Nodes) เพื่อให้ผู้สืบทอดระบบเข้าใจเหตุผลเบื้องหลังกฎเกณฑ์ ไม่เผลอแก้โครงสร้างจนเกิดช่องโหว่เดิมซ้ำ
+            </p>
+          </div>
+          <div class="well">
+            <span class="mono-code" style="color: var(--primary);">HANDOVER VALUE (คุณค่าต่อการส่งต่องาน)</span>
+            <p id="rbr-detail-handover" style="margin: var(--space-xs) 0 0 0; font-size: 0.9375rem;">
+              ผู้รับช่วงงานสามารถย้อนดู "ทำไมถึงห้ามแก้ไขไฟล์ใน Reader โดยตรง" หรือ "ทำไมต้องใช้ Binary Gate" ได้ภายในไม่กี่นาทีโดยไม่ต้องรอถามผู้สร้างเดิม
+            </p>
+          </div>
+          <div style="border-top: var(--hairline); padding-top: var(--space-sm);">
+            <span class="mono-code" style="color: var(--on-surface-variant);">CROSS-LINKING &amp; CONTEXT RECOVERY</span>
+            <p id="rbr-detail-link" style="margin: var(--space-xs) 0 0 0; font-size: 0.9rem; color: var(--on-surface-variant);">
+              เชื่อมโยงจาก Tier 03 (SOPs) &rarr; Tier 02 (Benchmark Logs) &rarr; Tier 01 (Core Specs) เพื่อกู้คืนบริบทการทำงาน (Context Recovery) หลังหยุดพักหรือเปลี่ยนถ่ายทีมงานได้ทันที
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. IP BOUNDARY (COMPACT) -->
+    <section id="ip-boundary" aria-labelledby="ip-heading">
+      <div class="ip-boundary-box">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-sm);">
+          <h2 id="ip-heading" style="margin: 0; font-size: 1.2rem; font-family: var(--font-headline); color: var(--on-surface);">
+            Scope &amp; IP Confidentiality Boundary (ขอบเขตการเปิดเผยข้อมูล)
+          </h2>
+          <span class="chip is-amber">IP-SAFE PORTFOLIO FRAMING</span>
+        </div>
+        <div class="ip-columns">
+          <div class="ip-col">
+            <h3 style="color: var(--primary);">เปิดเผยเพื่อการประเมิน (Shared for Evaluation)</h3>
+            <ul>
+              <li>สถาปัตยกรรมระบบภาพรวม ตรรกะการแยกชั้นข้อมูล (M365 5-Layer)</li>
+              <li>โครงสร้าง Decision Nodes ข้ามสายงาน และหลักฐาน Auditability</li>
+              <li>กรอบลดแรงเสียดทาน (V1–V3) และ RBR Taxonomy สำหรับส่งต่องาน</li>
+            </ul>
+          </div>
+          <div class="ip-col">
+            <h3 style="color: var(--warning);">สงวนเป็นความลับ (Encapsulated &amp; Private)</h3>
+            <ul>
+              <li>สมการคณิตศาสตร์เฉพาะตัว ค่า Threshold และค่าถ่วงน้ำหนักภายใน</li>
+              <li>Raw Prompt Logic และสคริปต์อัตโนมัติเชิงลึกขององค์กร</li>
+              <li>ข้อมูลลูกค้า ตัวเลขสัญญาเฉพาะราย และบันทึกบัญชีที่เป็นความลับ</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. CREDENTIAL FOOTER -->
+    <footer id="footer" class="credential-footer" aria-label="ข้อมูลติดต่อและเอกสารสรุป">
+      <div class="footer-meta">
+        <h2 class="footer-name">จันทรรัตน์ ว่องพาณิชธนัช (Chantharhat Wongpanichtanat)</h2>
+        <div class="footer-details">
+          <span>Bangkok, Thailand</span>
+          <span>&middot;</span>
+          <span>chantharhat@gmail.com</span>
+          <span>&middot;</span>
+          <span>LinkedIn: /in/chantharhat</span>
+        </div>
+      </div>
+
+      <div class="footer-actions">
+        <button type="button" class="btn btn-secondary" onclick="copyText('chantharhat@gmail.com', 'คัดลอกอีเมล chantharhat@gmail.com แล้ว')">
+          คัดลอกอีเมล
+        </button>
+        <button type="button" class="btn btn-secondary" onclick="copyText('linkedin.com/in/chantharhat', 'คัดลอกข้อมูลโปรไฟล์ LinkedIn แล้ว')">
+          LinkedIn Profile
+        </button>
+        <button type="button" class="btn btn-primary" onclick="downloadOnePager()">
+          One-Pager Download
+        </button>
+        <div class="action-feedback" id="footer-feedback" aria-live="polite"></div>
+      </div>
+    </footer>
+
+  </main>
+
+  <script>
+    const philosophyData = [
+      {
+        code: `STEP 01 // INTENT`,
+        title: `เป้าหมายหลักของระบบคืออะไร และต้องมีเงื่อนไขใดจึงจะสำเร็จ`,
+        text: `ไม่เริ่มจากการเลือกซอฟต์แวร์หรือสร้างฟอร์มทันที แต่กำหนดจุดมุ่งหมายสุดท้ายก่อน (เช่น การปิดงบและออกใบแจ้งหนี้ได้โดยข้อมูลไม่ตกหล่น) เพื่อย้อนกลับมาวางตัวแปรที่จำเป็นทั้งหมด`,
+        output: `ขอบเขตความรับผิดชอบของระบบ (System Boundary) และเกณฑ์ชี้วัดความถูกต้องของผลลัพธ์ปลายทาง`
+      },
+      {
+        code: `STEP 02 // STRUCTURE`,
+        title: `ข้อมูลใดคือต้นทางอ้างอิง และข้อมูลใดคือสถานะที่เปลี่ยนแปลงได้`,
+        text: `จัดโครงสร้างความสัมพันธ์ระหว่างไฟล์หลักฐาน (Reader) ชั้นติดตามสถานะ (State Layer) และตัวเชื่อมโยง (Metadata) เพื่อป้องกันการแก้ไขทับไฟล์ต้นฉบับและการซ้ำซ้อนของข้อมูล`,
+        output: `แผนผังสถาปัตยกรรม 5 ชั้น (Data Store & Reference Mapping) และความสัมพันธ์ระหว่างเอกสาร`
+      },
+      {
+        code: `STEP 03 // GOVERNANCE`,
+        title: `จุดใดบ้างที่ต้องมีเกณฑ์ตัดสินใจแบบ Binary เพื่อกันความคลุมเครือ`,
+        text: `กำหนด Decision Nodes (Yes / No) ประจำแต่ละสายงาน (AE, Admin, Project Control, Finance) พร้อมเงื่อนไข Escalate เมื่อพบความคลาดเคลื่อน ไม่ปล่อยให้ใช้ดุลยพินิจส่วนตัวลอยๆ`,
+        output: `ตรรกะการควบคุมข้ามสายงาน (Swimlane Governance) และเงื่อนไขสกัดความเสี่ยงล่วงหน้า`
+      },
+      {
+        code: `STEP 04 // OPERATION`,
+        title: `ระบบทำงานซ้ำได้จริงในหน้างานและส่งต่องานต่อได้อย่างไร`,
+        text: `เชื่อมโยงเหตุการณ์อัตโนมัติผ่าน Power Automate ลดแรงเสียดทานในการประสานงาน และจัดเก็บองค์ความรู้แบบ RBR 3 ระดับเพื่อให้ทีมใหม่สืบทอดระบบได้อย่างต่อเนื่อง`,
+        output: `สายงานปฏิบัติการที่มี Audit Trail ครบถ้วน พร้อม SOPs สำหรับ Handover Continuity`
+      }
+    ];
+
+    const layerData = [
+      {
+        code: `LAYER 01 · PROJECT REALITY CONTAINER`,
+        store: `Data Store: REF / File Reader`,
+        title: `SharePoint Online — คลังหลักฐานจริงของโครงการ`,
+        summary: `ทำหน้าที่เก็บไฟล์ต้นฉบับและเอกสารสัญญาที่มีผลผูกพันทางกฎหมายและการเงิน เป็นแหล่งอ้างอิงอ่านค่า (Reader) ที่ไม่นำมาปะปนกับตารางสถานะชั่วคราว`,
+        input: `เอกสารลงนามจริง: Contract, PTTEP Service Order, Other SO, Timesheet และ Project Budget ตั้งต้น`,
+        output: `แหล่งอ้างอิงเวอร์ชันเดียวที่ตรวจสอบได้ (Single Audit Source) พร้อมลิงก์รหัสโครงการสำหรับชั้นถัดไป`,
+        artifacts: [`PTTEP Service Order`, `Project Folder`, `Timesheet`, `Project Budget`, `QT / BL / INV / WHT Archive`],
+        rationale: `การกำหนดให้ SharePoint เป็น Reality Container (Reader) ช่วยตัดปัญหาผู้ใช้แก้ไขตัวเลขทับไฟล์ต้นฉบับ และทำให้การตรวจสอบย้อนหลังแยกชัดระหว่าง "เอกสารจริง" กับ "รายงานสถานะ"`
+      },
+      {
+        code: `LAYER 02 · STATE LAYER`,
+        store: `Data Store: Structured Lists`,
+        title: `Microsoft Lists — ชั้นควบคุมสถานะและเหตุการณ์`,
+        summary: `แยกการติดตามสถานะปัจจุบันออกจากโฟลเดอร์ไฟล์ เพื่อให้ทุกฝ่ายเห็นความคืบหน้าของ 54 โครงการในรูปแบบตารางโครงสร้างที่กรองและตรวจสอบได้ทันที`,
+        input: `ข้อมูลเปิดโครงการจาก Project Activation, รหัส QT No., และสถานะเหตุการณ์จากเอกสารวางบิล`,
+        output: `ตารางสถานะปัจจุบัน (Active / WIP / Billing Tracking / Closed) ที่พร้อมป้อนสู่ Power Automate และรายงาน`,
+        artifacts: [`Project List`, `Sales Estimation List`, `Billing Request Tracker`, `Folder Status Views`],
+        rationale: `การแยก State Layer ออกจากไฟล์ PDF/Excel ทำให้ผู้บริหารและทีมบัญชีไม่ต้องเปิดไล่ทีละโฟลเดอร์เพื่อดูว่าโครงการถึงขั้นตอนใดแล้ว`
+      },
+      {
+        code: `LAYER 03 · ABSTRACTION LAYER`,
+        store: `Data Store: Metadata & Views`,
+        title: `Folder Metadata — ตัวกลางจำแนกและเชื่อมโยงบริบท`,
+        summary: `ใช้ Metadata เป็นชั้นนามธรรมในการเชื่อมโยงเอกสารข้ามโฟลเดอร์ตามลูกค้า ประเภทสัญญา และลำดับเอกสาร (QT → BL → INV → WHT) โดยไม่ต้องย้ายไฟล์ซ้ำซ้อน`,
+        input: `ค่ากำหนดมาตรฐาน: Client, Contract Type (PTTEP / Other), QT No., Document Role (Reader vs Process)`,
+        output: `มุมมองการค้นหาแบบหลายมิติ (Filtered Views) และความเชื่อมโยงที่ดึงเอกสารที่เกี่ยวข้องได้ทันที`,
+        artifacts: [`Client Taxonomy`, `QT → BL → INV → WHT Chain`, `Reader vs Process Tag`, `Export Report Views`],
+        rationale: `Metadata ช่วยแก้ปัญหาโครงสร้างโฟลเดอร์แบบลึกที่หางานยาก และลดความผิดพลาดจากการตั้งชื่อไฟล์ไม่ตรงกันข้ามทีม`
+      },
+      {
+        code: `LAYER 04 · FINANCIAL PROCESSING LAYER`,
+        store: `Data Store: Calculation & Projection`,
+        title: `Excel — ชั้นคำนวณทางการเงินและกระทบยอด`,
+        summary: `เป็นเครื่องยนต์ประมวลผลตัวเลขทางการเงิน ตามลำดับตรรกะ Cost Tracking → Billing Reconciliation → Current Project Status เพื่อสร้างรายงานคาดการณ์และ WIP`,
+        input: `ข้อมูลอ้างอิงจาก Budget, Timesheet, และรายการวางบิล BL / INV ที่ตรวจสอบแล้ว`,
+        output: `รายงาน Sales Estimation (Basis & Plan), WIP Report และตัวเลขกระทบยอดเพื่อยืนยันการปิดหรือปรับปรุงรายการ`,
+        artifacts: [`Sales Estimation Model`, `Cost Tracking Sheet`, `Billing Reconciliation`, `WIP Report`],
+        rationale: `แยกตรรกะการคำนวณทางการเงินไว้ในชั้นที่ตรวจสอบสูตรได้ชัดเจน โดยรับข้อมูลอ้างอิงที่ผ่านการกรองจากชั้น Metadata และ Lists`
+      },
+      {
+        code: `LAYER 05 · EVENT ENGINE`,
+        store: `Data Store: Automated Routing`,
+        title: `Power Automate — เครื่องยนต์ขับเคลื่อนเหตุการณ์อัตโนมัติ`,
+        summary: `เปลี่ยนงานส่งต่อแบบ Manual ให้ทำงานตามเหตุการณ์จริง (Event-Driven) เมื่อมี Sign-off, การออก BL/INV หรือคำขอวางบิล พร้อมแจ้งเตือนเมื่อเกิดข้อยกเว้น`,
+        input: `Trigger จากการส่งฟอร์ม Project Activation, การอัปเดตสถานะใน Lists, หรือเหตุการณ์ BL / INV Issued`,
+        output: `การส่งต่ออนุมัติข้ามสายงาน (AE / Admin / Project Control / Finance) และอัปเดตสถานะรายงานอัตโนมัติ`,
+        artifacts: [`Project Activation Flow`, `Billing Request Routing`, `BL/INV Update Schedule`, `Escalation Alerts`],
+        rationale: `ลดภาระงานประสานงานซ้ำซาก ป้องกันการตกหล่นระหว่างรอยต่อสายงาน และสร้าง Timestamp ครบถ้วนสำหรับการตรวจสอบ`
+      }
+    ];
+
+    const decisionNodes = [
+      {
+        code: `D1 · PROJECT ACTIVATION GATE`,
+        owner: `Owner: Admin & AE`,
+        title: `การตรวจรับเอกสารตั้งต้นและเปิดโครงสร้างโครงการ`,
+        evidence: `เอกสาร QT / SO / PO ที่ลงนามแล้ว, แบบฟอร์ม Project Activation, และงบประมาณตั้งต้น (Project Budget)`,
+        rule: `เอกสารสัญญาครบถ้วน มีรหัส QT/SO ตรงกัน และตัวเลขงบประมาณสอดคล้องกับ Sales Estimation หรือไม่?`,
+        yesOutcome: `สร้าง Project Folder ตามโครงสร้างมาตรฐาน พร้อมบันทึกสถานะ Active ลงใน Microsoft Lists และส่งต่อการจองทรัพยากร`,
+        noOutcome: `ระงับการเปิดรหัสโครงการ (Hold) และส่งรายการกลับไปยัง AE พร้อมระบุเอกสารหรือตัวเลขที่ขาดหายอย่างชัดเจน`,
+        yesAudit: `[LOG] Activation_Timestamp | Signoff_Ref | Budget_Baseline_Hash → Immutable in SharePoint & Lists`,
+        noAudit: `[ESCALATE] Hold_Flag_D1 | Missing_Doc_Reason | Returned_To_AE_Timestamp`,
+        svgPathYes: `M 150 46 L 210 126 L 262 126`,
+        svgPathNo: `M 150 46 L 210 126 L 210 46 L 262 46`,
+        yesBadge: `LIST INIT`,
+        noBadge: `HOLD -> AE`,
+        outcomePosYes: { x: 262, y: 108, tx: 317, ty: 130 },
+        outcomePosNo: { x: 262, y: 28, tx: 317, ty: 50 }
+      },
+      {
+        code: `D2 · COST & TIMESHEET VALIDATION`,
+        owner: `Owner: Project Control`,
+        title: `การตรวจสอบต้นทุนจริงและ Timesheet เทียบกับ Service Order`,
+        evidence: `ไฟล์ Timesheet (PTTEP / Other), บันทึกการจองวัสดุ (Material Request), และ Project Budget ใน SharePoint`,
+        rule: `ชั่วโมงทำงานและต้นทุนที่บันทึกตรงตามขอบเขต Service Order และไม่เกินกรอบงบประมาณที่อนุมัติหรือไม่?`,
+        yesOutcome: `อนุมัติส่งข้อมูลเข้าสู่ Excel Financial Processing เพื่อคำนวณ Cost Tracking และสถานะ WIP ปัจจุบัน`,
+        noOutcome: `ติดธงความคลาดเคลื่อน (Variance Flag) และส่งเรื่องให้ Project Control ตรวจสอบสาเหตุก่อนนำไปคำนวณรับรู้รายได้`,
+        yesAudit: `[LOG] Cost_Verified_D2 | Timesheet_Period_ID | Budget_Variance_OK`,
+        noAudit: `[ESCALATE] Variance_Alert_D2 | Exceed_Threshold_Detail | Pending_PC_Review`,
+        svgPathYes: `M 210 126 L 315 206 L 368 206`,
+        svgPathNo: `M 210 126 L 315 206 L 315 286 L 368 286`,
+        yesBadge: `COST OK`,
+        noBadge: `FLAG VAR`,
+        outcomePosYes: { x: 368, y: 188, tx: 423, ty: 210 },
+        outcomePosNo: { x: 368, y: 268, tx: 423, ty: 290 }
+      },
+      {
+        code: `D3 · BILLING TRIGGER GATE`,
+        owner: `Owner: Finance`,
+        title: `การตรวจสอบเงื่อนไขวางบิลตามสายเอกสาร QT → BL → INV`,
+        evidence: `แบบฟอร์ม Billing Request, ใบเสนอราคา (QT), หลักฐานส่งมอบงาน, และสถานะจาก Project Control`,
+        rule: `หลักฐานส่งมอบครบตามงวดสัญญาและยอดเงินตรงกับ QT / Service Order พร้อมออกใบวางบิล (BL/INV) หรือไม่?`,
+        yesOutcome: `Power Automate เดินเรื่องออก BL / INV อัปเดตสถานะใน List และปรับตาราง Sales Estimation Projection`,
+        noOutcome: `ชะลอการออกเอกสารวางบิล (Defer) และแจ้ง Admin / AE ให้เก็บหลักฐานส่งมอบให้ครบก่อนเข้ารอบถัดไป`,
+        yesAudit: `[LOG] Billing_Triggered_D3 | QT_BL_INV_Chain_ID | Projection_Updated`,
+        noAudit: `[ESCALATE] Billing_Deferred_D3 | Missing_Deliverable_Proof | Next_Cycle_Queue`,
+        svgPathYes: `M 315 206 L 415 286 L 468 286`,
+        svgPathNo: `M 315 206 L 415 286 L 415 126 L 468 126`,
+        yesBadge: `BL / INV`,
+        noBadge: `DEFER`,
+        outcomePosYes: { x: 468, y: 268, tx: 523, ty: 290 },
+        outcomePosNo: { x: 468, y: 108, tx: 523, ty: 130 }
+      },
+      {
+        code: `D4 · RISK & VARIANCE ESCALATION`,
+        owner: `Owner: Project Control & Finance`,
+        title: `จุดคัดกรองความเสี่ยงงบประมาณและการกระทบยอดระหว่างทาง`,
+        evidence: `รายงาน WIP Report, ตารางเปรียบเทียบ Plan vs Actual ใน Excel, และบันทึกคำขอปรับแก้งบประมาณ`,
+        rule: `พบรูปแบบความเสี่ยง (Risk Detected) หรือส่วนต่างรายรับ-ต้นทุนที่ไม่สามารถกระทบยอดได้หรือไม่? (YES = ปลอดภัย / NO = พบความเสี่ยง)`,
+        yesOutcome: `ยืนยันสถานะปกติ อนุญาตให้รายงาน WIP ผ่านเข้าสู่รอบทบทวนผู้บริหารและเตรียมปิดงวด`,
+        noOutcome: `เปิดโปรโตคอล Escalate ข้ามสายงานสู่ Finance & Project Control ทันที พร้อมระงับการปรับยอดอัตโนมัติจนกว่าจะชี้แจงเสร็จ`,
+        yesAudit: `[LOG] Risk_Clear_D4 | WIP_Reconciled | Ready_For_Close`,
+        noAudit: `[ESCALATE] Risk_Detected_D4 | Escalated_Finance_PC | Auto_Lock_Engaged`,
+        svgPathYes: `M 415 286 L 500 206 L 535 206`,
+        svgPathNo: `M 415 286 L 500 206 L 500 286 L 535 286`,
+        yesBadge: `WIP PASS`,
+        noBadge: `ESCALATE`,
+        outcomePosYes: { x: 528, y: 188, tx: 576, ty: 210 },
+        outcomePosNo: { x: 528, y: 268, tx: 576, ty: 290 }
+      },
+      {
+        code: `D5 · FINAL CLOSE & WHT VERIFICATION`,
+        owner: `Owner: Finance`,
+        title: `การตรวจสอบภาษีหัก ณ ที่จ่าย (WHT) และปิดบัญชีโครงการ`,
+        evidence: `ใบแจ้งหนี้ (INV), หลักฐานรับชำระเงิน, หนังสือรับรองหัก ณ ที่จ่าย (WHT), และยอดสรุป WIP สุดท้าย`,
+        rule: `รายการรับ-จ่าย ใบกำกับภาษี และเอกสาร WHT ครบถ้วนสมบูรณ์พร้อมปิดโครงการถาวรหรือไม่?`,
+        yesOutcome: `บันทึกสถานะ Final / Verified ปิด Project Folder อย่างสมบูรณ์และจัดเก็บเข้าคลังประวัติสำหรับ RBR Logs`,
+        noOutcome: `เปิดรายการปรับปรุง (Adjustment Entry) ใน Project Folder และคงสถานะติดตามเอกสาร WHT คงค้าง`,
+        yesAudit: `[LOG] Project_Verified_D5 | WHT_Matched | Archive_Locked_RBR`,
+        noAudit: `[ESCALATE] Adjustment_Open_D5 | Pending_WHT_Doc | Reopen_Tracking`,
+        svgPathYes: `M 500 206 L 575 286 L 622 286`,
+        svgPathNo: `M 500 206 L 575 286 L 575 206 L 622 206`,
+        yesBadge: `VERIFIED`,
+        noBadge: `ADJUST`,
+        outcomePosYes: { x: 522, y: 268, tx: 575, ty: 290 },
+        outcomePosNo: { x: 522, y: 188, tx: 575, ty: 210 }
+      }
+    ];
+
+    const frictionData = [
+      {
+        tag: `APPLICATION IN DECISION DESIGN // OPERATIONAL FRICTION`,
+        text: `เมื่อฝ่ายปฏิบัติการและฝ่ายการเงินมองเห็นสถานะเอกสารและเกณฑ์ตัดสินใจชุดเดียวกันล่วงหน้า แรงเสียดทานจากการติดตามใบแจ้งหนี้หรือเอกสารอนุมัติล่าช้าจะเปลี่ยนจาก "การต่อรองด้วยความกังวล" เป็น "การตรวจสอบตามข้อเท็จจริง"`
+      },
+      {
+        tag: `APPLICATION IN DECISION DESIGN // SIGNAL VS NOISE`,
+        text: `ในสถานการณ์เร่งด่วน ข้อมูลมักปนเปกับความตื่นตระหนก การคัดแยก Signal (ตัวเลขงบประมาณ, เอกสารที่ขาด, เงื่อนไขสัญญา) ออกจาก Noise (คำกล่าวอ้างลอยๆ) ช่วยให้ Decision Node ทำงานได้โดยไม่เบี่ยงเบน`
+      },
+      {
+        tag: `APPLICATION IN DECISION DESIGN // HUMAN CONSTRAINTS`,
+        text: `มนุษย์ตัดสินใจผิดพลาดสูงเมื่อถูกต้อนจนมุมหรือรับภาระข้อมูลเกินขีดจำกัด การออกแบบระบบที่ให้ทางเลือกและเวลาตรวจสอบที่ชัดเจน ช่วยลดพฤติกรรมตั้งรับหรือปกปิดปัญหาของทีมงาน`
+      },
+      {
+        tag: `APPLICATION IN DECISION DESIGN // INFORMATION CLARITY`,
+        text: `ความคลุมเครือเป็นต้นเหตุของคำถามซ้ำซาก การใช้เกณฑ์ Binary และจุดอ้างอิงเอกสารที่ชัดเจน (เช่น QT No. และรหัสโครงการ) ทำให้การสื่อสารสั้น กระชับ และลดโอกาสตีความคลาดเคลื่อนข้ามฝ่าย`
+      }
+    ];
+
+    const vModeData = [
+      {
+        badge: `MODE V1 · CONTAINMENT PROTOCOL`,
+        chipClass: `chip is-amber`,
+        trigger: `Trigger: ข้อมูลขัดแย้ง / แรงต้านสูง`,
+        action: `<strong>แนวทางการตัดสินใจ:</strong> หยุดการป้อนเงื่อนไขที่สร้างแรงต้านเพิ่ม (Break Loop) แยกตัวเลขหรือข้อเท็จจริงที่ยืนยันได้แล้วออกจากสมมติฐาน แล้วกำหนดเวลาตรวจสอบซ้ำที่แน่นอนแทนการคาดคั้น`
+      },
+      {
+        badge: `MODE V2 · CALIBRATION PROTOCOL`,
+        chipClass: `chip`,
+        trigger: `Trigger: เริ่มเห็นหลักฐานและรอยต่อชัดเจน`,
+        action: `<strong>แนวทางการตัดสินใจ:</strong> เปรียบเทียบข้อมูลระหว่างสายงาน (เช่น AE กับ Project Control) ระบุตัวกรองหรือจุดที่ตีความต่างกัน แล้วปรับความเข้าใจให้ตรงตามเงื่อนไข Binary ก่อนเดินหน้าอนุมัติ`
+      },
+      {
+        badge: `MODE V3 · EXECUTION PROTOCOL`,
+        chipClass: `chip is-sage`,
+        trigger: `Trigger: ข้อมูลครบถ้วน ตรวจสอบผ่านเกณฑ์`,
+        action: `<strong>แนวทางการตัดสินใจ:</strong> ดำเนินการตาม Binary Rules ทันที ปล่อยให้ Power Automate ส่งต่อคำขอวางบิล ปรับสถานะใน Lists และบันทึก Audit Log เพื่อปิดรอบการทำงานอย่างแม่นยำ`
+      }
+    ];
+
+    const rbrData = [
+      {
+        chip: `TIER 01 · FOUNDATIONAL ARCHITECTURE`,
+        title: `Core Specs: รักษาเจตจำนงและตรรกะของระบบ`,
+        desc: `จัดเก็บเอกสารออกแบบระบบฉบับสมบูรณ์ (เช่น โครงสร้าง M365 5 ชั้น และนิยาม Decision Nodes) เพื่อให้ผู้สืบทอดระบบเข้าใจเหตุผลเบื้องหลังกฎเกณฑ์ ไม่เผลอแก้โครงสร้างจนเกิดช่องโหว่เดิมซ้ำ`,
+        handover: `ผู้รับช่วงงานสามารถย้อนดู "ทำไมถึงห้ามแก้ไขไฟล์ใน Reader โดยตรง" หรือ "ทำไมต้องใช้ Binary Gate" ได้ภายในไม่กี่นาทีโดยไม่ต้องรอถามผู้สร้างเดิม`,
+        link: `เชื่อมโยงจาก Tier 03 (SOPs) → Tier 02 (Benchmark Logs) → Tier 01 (Core Specs) เพื่อกู้คืนบริบทการทำงาน (Context Recovery) หลังหยุดพักหรือเปลี่ยนถ่ายทีมงานได้ทันที`
+      },
+      {
+        chip: `TIER 02 · EMPIRICAL EVIDENCE & CASE HISTORY`,
+        title: `Benchmark Logs: เรียนรู้จากประวัติศาสตร์และ Failure Modes`,
+        desc: `บันทึกกรณีศึกษาจริง ปัญหาคอขวดที่เคยเกิดขึ้น (เช่น กรณีเอกสาร WHT ค้าง หรือ Budget คลาดเคลื่อน) และวิธีปรับเทียบเกณฑ์ตรวจสอบที่ได้ผลลัพธ์จริงแล้ว`,
+        handover: `ป้องกันปัญหา "การคิดค้นวิธีแก้ซ้ำซาก (Cognitive Re-invention)" เมื่อเกิดเหตุการณ์ผิดปกติ ทีมใหม่สามารถเปิดดูบันทึกเคสเทียบเคียงได้ทันที`,
+        link: `ทุกบันทึกใน Tier 02 อ้างอิงกลับไปยังกฎเกณฑ์ใน Tier 01 และส่งต่อแนวปฏิบัติที่ได้ข้อสรุปแล้วไปอัปเดตใน Tier 03`
+      },
+      {
+        chip: `TIER 03 · APPLIED EXECUTION & HANDOVER PLAYBOOK`,
+        title: `SOPs: คู่มือปฏิบัติงานเพื่อ Handover Continuity`,
+        desc: `แปลงสถาปัตยกรรมและบทเรียนให้เป็นขั้นตอนปฏิบัติงานรายวัน Checklists การตรวจรับเอกสาร QT → BL → INV → WHT และคู่มือใช้งานเครื่องมือ M365 ที่ทำตามได้ทันที`,
+        handover: `ลดระยะเวลา Onboarding ของบุคลากรใหม่ ทำให้การส่งต่อหน้าที่ (Handover Continuity) ราบรื่นโดยคุณภาพการควบคุมทางการเงินไม่ตกหล่น`,
+        link: `หากหน้างานพบข้อยกเว้นที่อยู่นอกเหนือ Checklist ใน Tier 03 สามารถคลิกสืบย้อนกลับไปยัง Tier 02 และ Tier 01 เพื่อหาทางออกเชิงระบบ`
+      }
+    ];
+
+    let activeDecisionIndex = 0;
+    let activeDecisionCondition = `yes`;
+
+    function selectPhilosophy(idx) {
+      const item = philosophyData[idx];
+      if (!item) return;
+      for (let i = 0; i < philosophyData.length; i++) {
+        const btn = document.getElementById(`phil-btn-${i}`);
+        if (btn) btn.setAttribute(`aria-pressed`, i === idx ? `true` : `false`);
+      }
+      const codeEl = document.getElementById(`phil-detail-code`);
+      const titleEl = document.getElementById(`phil-detail-title`);
+      const textEl = document.getElementById(`phil-detail-text`);
+      const outEl = document.getElementById(`phil-detail-output`);
+      if (codeEl) codeEl.textContent = item.code;
+      if (titleEl) titleEl.textContent = item.title;
+      if (textEl) textEl.textContent = item.text;
+      if (outEl) outEl.textContent = item.output;
+    }
+
+    function selectLayer(idx) {
+      const layer = layerData[idx];
+      if (!layer) return;
+      for (let i = 0; i < layerData.length; i++) {
+        const tab = document.getElementById(`layer-tab-${i}`);
+        if (tab) tab.setAttribute(`aria-selected`, i === idx ? `true` : `false`);
+      }
+      const codeEl = document.getElementById(`layer-detail-code`);
+      const storeEl = document.getElementById(`layer-detail-store`);
+      const titleEl = document.getElementById(`layer-detail-title`);
+      const sumEl = document.getElementById(`layer-detail-summary`);
+      const inEl = document.getElementById(`layer-detail-input`);
+      const outEl = document.getElementById(`layer-detail-output`);
+      const artEl = document.getElementById(`layer-detail-artifacts`);
+      const ratEl = document.getElementById(`layer-detail-rationale`);
+
+      if (codeEl) codeEl.textContent = layer.code;
+      if (storeEl) storeEl.textContent = layer.store;
+      if (titleEl) titleEl.textContent = layer.title;
+      if (sumEl) sumEl.textContent = layer.summary;
+      if (inEl) inEl.textContent = layer.input;
+      if (outEl) outEl.textContent = layer.output;
+      if (ratEl) ratEl.textContent = layer.rationale;
+      if (artEl) {
+        artEl.innerHTML = layer.artifacts.map(function (a) {
+          return `<span class="artifact-tag">${a}</span>`;
+        }).join(``);
+      }
+    }
+
+    function renderDecisionState() {
+      const node = decisionNodes[activeDecisionIndex];
+      if (!node) return;
+      const isYes = activeDecisionCondition === `yes`;
+
+      for (let i = 0; i < decisionNodes.length; i++) {
+        const tab = document.getElementById(`dnode-tab-${i}`);
+        if (tab) tab.setAttribute(`aria-selected`, i === activeDecisionIndex ? `true` : `false`);
+
+        const svgG = document.getElementById(`svg-node-${i}`);
+        if (svgG) {
+          const poly = svgG.querySelector(`polygon`);
+          if (poly) {
+            if (i === activeDecisionIndex) {
+              poly.setAttribute(`stroke`, isYes ? `var(--primary)` : `var(--warning)`);
+              poly.setAttribute(`stroke-width`, `2.5`);
+            } else {
+              poly.setAttribute(`stroke`, `var(--outline)`);
+              poly.setAttribute(`stroke-width`, `1.5`);
+            }
+          }
+        }
+      }
+
+      const btnYes = document.getElementById(`cond-btn-yes`);
+      const btnNo = document.getElementById(`cond-btn-no`);
+      if (btnYes) btnYes.setAttribute(`aria-pressed`, isYes ? `true` : `false`);
+      if (btnNo) btnNo.setAttribute(`aria-pressed`, isYes ? `false` : `true`);
+
+      const codeChip = document.getElementById(`dnode-code-chip`);
+      const ownerChip = document.getElementById(`dnode-owner-chip`);
+      const titleEl = document.getElementById(`dnode-title`);
+      const evEl = document.getElementById(`dnode-evidence`);
+      const ruleEl = document.getElementById(`dnode-rule`);
+      const outBox = document.getElementById(`dnode-outcome-box`);
+      const outLabel = document.getElementById(`dnode-outcome-label`);
+      const outText = document.getElementById(`dnode-outcome-text`);
+      const auditEl = document.getElementById(`dnode-audit`);
+      const counterEl = document.getElementById(`dnode-step-counter`);
+
+      if (codeChip) codeChip.textContent = node.code;
+      if (ownerChip) ownerChip.textContent = node.owner;
+      if (titleEl) titleEl.textContent = node.title;
+      if (evEl) evEl.textContent = node.evidence;
+      if (ruleEl) ruleEl.textContent = node.rule;
+      if (counterEl) counterEl.textContent = `NODE ${activeDecisionIndex + 1} OF ${decisionNodes.length}`;
+
+      if (outBox) {
+        if (isYes) {
+          outBox.classList.remove(`is-escalate`);
+        } else {
+          outBox.classList.add(`is-escalate`);
+        }
+      }
+      if (outLabel) {
+        outLabel.style.color = isYes ? `var(--primary)` : `var(--warning)`;
+        outLabel.textContent = isYes ? `OUTCOME WHEN YES → PASS STATE TRANSITION` : `OUTCOME WHEN NO → EXCEPTION / ESCALATION PATH`;
+      }
+      if (outText) outText.textContent = isYes ? node.yesOutcome : node.noOutcome;
+      if (auditEl) auditEl.textContent = isYes ? node.yesAudit : node.noAudit;
+
+      const svgBadge = document.getElementById(`svg-active-badge`);
+      const svgPath = document.getElementById(`svg-active-path`);
+      const svgOutRect = document.getElementById(`svg-outcome-rect`);
+      const svgOutText = document.getElementById(`svg-outcome-text`);
+
+      if (svgBadge) {
+        svgBadge.style.color = isYes ? `var(--primary)` : `var(--warning)`;
+        svgBadge.textContent = `NODE D${activeDecisionIndex + 1} · PATH: ${isYes ? `YES` : `NO`}`;
+      }
+      if (svgPath) {
+        svgPath.setAttribute(`d`, isYes ? node.svgPathYes : node.svgPathNo);
+        svgPath.setAttribute(`stroke`, isYes ? `var(--primary)` : `var(--warning)`);
+      }
+      const pos = isYes ? node.outcomePosYes : node.outcomePosNo;
+      if (svgOutRect && pos) {
+        svgOutRect.setAttribute(`x`, String(pos.x));
+        svgOutRect.setAttribute(`y`, String(pos.y));
+        svgOutRect.setAttribute(`stroke`, isYes ? `var(--primary)` : `var(--warning)`);
+      }
+      if (svgOutText && pos) {
+        svgOutText.setAttribute(`x`, String(pos.tx));
+        svgOutText.setAttribute(`y`, String(pos.ty));
+        svgOutText.setAttribute(`fill`, isYes ? `var(--primary)` : `var(--warning)`);
+        svgOutText.textContent = isYes ? node.yesBadge : node.noBadge;
+      }
+    }
+
+    function selectDecisionNode(idx) {
+      if (idx < 0 || idx >= decisionNodes.length) return;
+      activeDecisionIndex = idx;
+      renderDecisionState();
+    }
+
+    function setDecisionCondition(cond) {
+      activeDecisionCondition = cond === `no` ? `no` : `yes`;
+      renderDecisionState();
+    }
+
+    function stepDecisionNode(delta) {
+      const next = (activeDecisionIndex + delta + decisionNodes.length) % decisionNodes.length;
+      activeDecisionIndex = next;
+      renderDecisionState();
+    }
+
+    function selectFriction(idx) {
+      const item = frictionData[idx];
+      if (!item) return;
+      for (let i = 0; i < frictionData.length; i++) {
+        const btn = document.getElementById(`fric-btn-${i}`);
+        if (btn) btn.setAttribute(`aria-pressed`, i === idx ? `true` : `false`);
+      }
+      const tagEl = document.getElementById(`fric-detail-tag`);
+      const textEl = document.getElementById(`fric-detail-text`);
+      if (tagEl) tagEl.textContent = item.tag;
+      if (textEl) textEl.textContent = item.text;
+    }
+
+    function selectVMode(idx) {
+      const item = vModeData[idx];
+      if (!item) return;
+      for (let i = 0; i < vModeData.length; i++) {
+        const btn = document.getElementById(`v-btn-${i}`);
+        if (btn) btn.setAttribute(`aria-pressed`, i === idx ? `true` : `false`);
+      }
+      const badgeEl = document.getElementById(`v-detail-badge`);
+      const trigEl = document.getElementById(`v-detail-trigger`);
+      const actEl = document.getElementById(`v-detail-action`);
+      if (badgeEl) {
+        badgeEl.className = item.chipClass;
+        badgeEl.textContent = item.badge;
+      }
+      if (trigEl) trigEl.textContent = item.trigger;
+      if (actEl) actEl.innerHTML = item.action;
+    }
+
+    function selectRbrTier(idx) {
+      const item = rbrData[idx];
+      if (!item) return;
+      for (let i = 0; i < rbrData.length; i++) {
+        const tab = document.getElementById(`rbr-tab-${i}`);
+        if (tab) tab.setAttribute(`aria-selected`, i === idx ? `true` : `false`);
+      }
+      const chipEl = document.getElementById(`rbr-detail-chip`);
+      const titleEl = document.getElementById(`rbr-detail-title`);
+      const descEl = document.getElementById(`rbr-detail-desc`);
+      const handEl = document.getElementById(`rbr-detail-handover`);
+      const linkEl = document.getElementById(`rbr-detail-link`);
+      if (chipEl) chipEl.textContent = item.chip;
+      if (titleEl) titleEl.textContent = item.title;
+      if (descEl) descEl.textContent = item.desc;
+      if (handEl) handEl.textContent = item.handover;
+      if (linkEl) linkEl.textContent = item.link;
+    }
+
+    function showFooterFeedback(msg) {
+      const el = document.getElementById(`footer-feedback`);
+      if (!el) return;
+      el.textContent = msg;
+    }
+
+    function copyText(value, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(value).then(function () {
+          showFooterFeedback(successMsg);
+        }).catch(function () {
+          showFooterFeedback(`ข้อมูลติดต่อ: ${value}`);
+        });
+      } else {
+        showFooterFeedback(`ข้อมูลติดต่อ: ${value}`);
+      }
+    }
+
+    function downloadOnePager() {
+      const content = [
+        `====================================================================`,
+        `ONE-PAGER EXECUTIVE SUMMARY: SYSTEM ARCHITECTURE + DECISION DESIGN`,
+        `====================================================================`,
+        `Name: Chantharhat Wongpanichtanat (จันทรรัตน์ ว่องพาณิชธนัช)`,
+        `Location: Bangkok, Thailand | Email: chantharhat@gmail.com`,
+        `LinkedIn: linkedin.com/in/chantharhat`,
+        ``,
+        `KEY ANCHORS`,
+        `- 54 Projects Governed`,
+        `- THB 370M+ Contract Budget (THB 370,035,165)`,
+        `- B.B.A. Finance & Banking (First Class Honors, GPA 3.81)`,
+        ``,
+        `EXPERIENCE`,
+        `- Finance & Accounting Officer, The Gang Technology Co., Ltd. (Mar 2022 - Jul 2026)`,
+        `- Owner, Feelgood Brand Co., Ltd. (Sep 2018 - Jul 2021)`,
+        ``,
+        `DESIGN PHILOSOPHY (4 STAGES)`,
+        `1. Intent -> 2. Structure -> 3. Governance -> 4. Operation`,
+        ``,
+        `CASE STUDY 01: M365 & FINANCE GOVERNANCE ENGINE`,
+        `- 5-Layer Architecture: SharePoint (Reader) -> Lists (State) -> Metadata (Abstraction) -> Excel (Processing) -> Power Automate (Event Engine)`,
+        `- Logical Flow: Contract/SO & Budget -> Activation -> QT -> BL -> INV -> WHT -> Billing Request -> WIP/Projection -> Final/Verified Close`,
+        `- Decision Traceability: Binary Decision Nodes (D1-D5) across AE, Admin, Project Control, and Finance`,
+        ``,
+        `SITUATIONAL FRAMEWORK`,
+        `- Friction Reduction Pillars: Operational Friction, Signal vs Noise, Human Constraints, Information Clarity`,
+        `- Adaptive Progression: V1 (Containment) -> V2 (Calibration) -> V3 (Precision Execution)`,
+        ``,
+        `CASE STUDY 02: RBR & KNOWLEDGE ARCHITECTURE`,
+        `- Taxonomy: Tier 1 Core Specs -> Tier 2 Benchmark Logs -> Tier 3 SOPs (Handover Continuity)`,
+        ``,
+        `IP BOUNDARY`,
+        `- Shared: High-level architecture, 5-layer data separation, Decision Node logic, RBR taxonomy.`,
+        `- Encapsulated: Proprietary equations, internal weights/thresholds, raw prompt logic, confidential client records.`,
+        `====================================================================`
+      ].join(`\n`);
+
+      try {
+        const blob = new Blob([content], { type: `text/plain;charset=utf-8` });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement(`a`);
+        link.href = url;
+        link.download = `Chantharhat-Wongpanichtanat-One-Pager.txt`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showFooterFeedback(`ดาวน์โหลดเอกสาร One-Pager เรียบร้อยแล้ว`);
+      } catch (e) {
+        showFooterFeedback(`ไม่สามารถสร้างไฟล์ดาวน์โหลดได้ กรุณาสั่งพิมพ์หน้านี้เป็น PDF`);
+      }
+    }
+
+    // Initialize default interactive state
+    renderDecisionState();
+  </script>
+</body>
+</html>
